@@ -512,6 +512,26 @@ Order: 1 → 2 → 3 → 4 → 5 → 6. Slice 7 can start after 3 and run in par
 
 **Result:** all exit criteria met. F-CNV-1 to F-CNV-4 (all Could) are implemented: `shelf convert`, `convert.command` and `convert.timeout`, the REST call and the button on the work page. BDD green (3137 scenarios, 29 skipped), the native binary passes `tests/e2e/native.sh` on `osx-arm64` and `linux-x64` in CI. The EPUBs of the one-column, two-column and footnote fixtures pass `epubcheck` with both recipes (`tools/pdf2epub.sh`: marker + pandoc, default; `tools/pdf2epub-docling.sh`: docling + pandoc). A real 143-page book converts in 21 s (marker) or 34 s (docling) to a valid EPUB. Known limits: marker reads some words as formulas (150 spans in that book, none with docling); the heading levels are flat; the quality of tables and images was not judged; nothing was tried on a real Kindle; the license of the marker model weights is not checked; the real-converter scenarios run only with `SHELF_REAL_CONVERTER=1`.
 
+### M25 – Elixir Web App
+
+**Goal:** shelf no longer serves a web UI. A Phoenix LiveView app in `web/` takes over every function of the old UI and of the CLI. It adds reindex and embeddings as async jobs that show their progress and can be cancelled, multi-edit of selected works, and a page size set in the config. One Docker image holds shelf and the app, and each reads its own `config.toml` from a volume.
+
+**Status:** planned; plan in [plan-m25-elixir-web.md](plan-m25-elixir-web.md).
+
+| Area | Content | PRD |
+|---|---|---|
+| CLI | `shelf rpc` (JSON-RPC over stdio), `--progress ndjson`, reindex can be cancelled, `edit --id` | F-RPC, F-JOB, F-BLK-3 |
+| App | Phoenix LiveView: all views, reader, Doctor, Tools, multi-edit, page size | F-APP |
+| Jobs | job page with progress and cancel (reindex, embeddings, scan, covers, import, model install) | F-JOB |
+| Removal | `serve`, `Shelf.Web`, `Shelf.Web.Ui`, Node toolchain; MCP over HTTP moves to `Shelf.Mcp.Http` | – |
+| Container | one image, volumes `/library` and `/config` | – |
+
+**Exit criteria:**
+- Reqnroll features for F-RPC, F-JOB and F-BLK-3 are green.
+- The Cabbage features in `web/test/features` are green.
+- `tests/e2e/native.sh` passes, including the rpc section.
+- `docker compose up` passes the smoke test.
+
 ## 4. Backlog After 1.0
 
 Could items and deferred decisions:
