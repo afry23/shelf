@@ -68,6 +68,8 @@ defmodule ShelfWeb.MixProject do
       {:dns_cluster, "~> 0.2.0"},
       {:bandit, "~> 1.5"},
       {:nimble_pool, "~> 1.2"},
+      {:earmark, "~> 1.4"},
+      {:html_sanitize_ex, "~> 1.4"},
       {:toml, "~> 0.7.0"},
       {:cabbage, "~> 0.4.1", only: :test},
       {:phoenix_test, "~> 0.14.0", only: :test, runtime: false}

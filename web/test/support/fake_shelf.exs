@@ -12,6 +12,7 @@
 #   big         n: answer {"text": <n characters>}
 #   cases       [{"when": {param: value}, "result": ...}]: the first case whose params all match answers
 #   works       (key "works": {id: work}) works.get, works.patch, works.setTags, readingList.add/remove over these
+#   annotations [annotation, ...] annotations.list/add/update/delete over these (kept in memory)
 #   dataset     [work, ...]: works.browse over these works (q filters, sort, order, offset, limit, facets)
 # `status` has a default (protocol 1).
 #
@@ -25,6 +26,99 @@
 #   hang         true: wait for a signal after the lines
 #   ignore_term  true: SIGTERM does not stop it (only SIGKILL does)
 #   echo_args    true: the arguments are written as a plain line first
+
+defmodule Notes do
+  @methods ~w(annotations.list annotations.add annotations.update annotations.delete)
+
+  def handles?(method, fixtures), do: method in @methods and is_list(fixtures["annotations"])
+
+  defp store(fixtures) do
+    case Process.get(:annotations) do
+      nil ->
+        Process.put(:annotations, fixtures["annotations"])
+        fixtures["annotations"]
+
+      list ->
+        list
+    end
+  end
+
+  def call(id, "annotations.list", params, fixtures) do
+    list = store(fixtures)
+
+    items =
+      case params do
+        %{"file" => file} -> Enum.filter(list, &(&1["file"] == file))
+        %{"work" => work} -> Enum.filter(list, &String.starts_with?(&1["file"], work <> "~"))
+      end
+
+    %{"id" => id, "result" => items}
+  end
+
+  def call(id, "annotations.add", %{"color" => color}, _fixtures)
+      when color not in [nil, "yellow", "green", "blue", "pink", "orange"],
+      do: %{
+        "id" => id,
+        "error" => %{"kind" => "Invalid", "message" => "color '#{color}' is not a color"}
+      }
+
+  def call(id, "annotations.add", %{"file" => file} = params, fixtures) do
+    list = store(fixtures)
+    quote_ = params["quote"]
+    key = {params["kind"], params["locator"], quote_ && quote_["exact"]}
+
+    case Enum.find(
+           list,
+           &(&1["file"] == file and
+               {&1["kind"], &1["locator"], &1["quote"] && &1["quote"]["exact"]} == key)
+         ) do
+      nil ->
+        new = %{
+          "id" => "A#{length(list) + 1}",
+          "file" => file,
+          "kind" => params["kind"],
+          "locator" => params["locator"],
+          "quote" => quote_ && Map.merge(%{"prefix" => nil, "suffix" => nil}, quote_),
+          "color" => params["color"],
+          "note" => params["note"],
+          "rects" => params["rects"],
+          "createdAt" => "2026-01-01T00:00:00Z",
+          "updatedAt" => "2026-01-01T00:00:00Z"
+        }
+
+        Process.put(:annotations, list ++ [new])
+        %{"id" => id, "result" => Map.put(new, "created", true)}
+
+      old ->
+        %{"id" => id, "result" => Map.put(old, "created", false)}
+    end
+  end
+
+  def call(
+        id,
+        "annotations.update",
+        %{"file" => file, "annotation" => aid, "patch" => patch},
+        fixtures
+      ) do
+    list = store(fixtures)
+
+    case Enum.find(list, &(&1["id"] == aid and &1["file"] == file)) do
+      nil ->
+        %{"id" => id, "error" => %{"kind" => "NotFound", "message" => "no annotation #{aid}"}}
+
+      old ->
+        new = Map.merge(old, Map.take(patch, ~w(note color)))
+        Process.put(:annotations, Enum.map(list, &if(&1["id"] == aid, do: new, else: &1)))
+        %{"id" => id, "result" => new}
+    end
+  end
+
+  def call(id, "annotations.delete", %{"file" => file, "annotation" => aid}, fixtures) do
+    list = store(fixtures)
+    Process.put(:annotations, Enum.reject(list, &(&1["id"] == aid and &1["file"] == file)))
+    %{"id" => id, "result" => %{}}
+  end
+end
 
 defmodule Works do
   @methods ~w(works.create works.get works.patch works.setTags readingList.list readingList.add readingList.remove works.links works.link works.unlink works.merge works.delete works.addFile works.convert files.delete files.move files.split)
@@ -622,6 +716,15 @@ defmodule Fake do
     params = request["params"] || %{}
     fixtures = fixtures()
 
+    if Notes.handles?(method, fixtures) do
+      IO.puts(JSON.encode!(Notes.call(id, method, params, fixtures)))
+      loop()
+    else
+      handle_works(id, method, params, fixtures)
+    end
+  end
+
+  defp handle_works(id, method, params, fixtures) do
     if Works.handles?(method, fixtures) do
       IO.puts(JSON.encode!(Works.call(id, method, params, fixtures)))
       loop()

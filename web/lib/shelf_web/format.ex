@@ -20,6 +20,23 @@ defmodule ShelfWeb.Format do
   defp scale(value, [unit | _]),
     do: "#{:erlang.float_to_binary(value, decimals: if(value < 10, do: 1, else: 0))} #{unit}"
 
+  @doc "A place for people: \"Page 12\", \"Section 3\" or a general phrase."
+  def place_name(locator) do
+    cond do
+      m = Regex.run(~r/^page=(\d+)$/, locator || "") ->
+        "Page #{Enum.at(m, 1)}"
+
+      m = Regex.run(~r{^epubcfi\(/6/(\d+)}, locator || "") ->
+        section(String.to_integer(Enum.at(m, 1)))
+
+      true ->
+        "A place in the book"
+    end
+  end
+
+  defp section(n) when n >= 2, do: "Section #{div(n, 2)}"
+  defp section(_), do: "A place in the book"
+
   def author_line(authors), do: Enum.join(authors || [], ", ")
 
   @doc """

@@ -48,6 +48,7 @@ defmodule ShelfWebWeb.Layouts do
         <a href="/library" class="link link-hover">Library</a>
         <a href="/reading-list" class="link link-hover">Reading list</a>
         <a href="/tags" class="link link-hover">Tags</a>
+        <a href="/highlights" class="link link-hover">Highlights</a>
         <a href="/review" class="link link-hover">Review</a>
         <a href="/duplicates" class="link link-hover">Duplicates</a>
         <a href="/organize" class="link link-hover">Organize</a>

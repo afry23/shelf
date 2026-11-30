@@ -9,6 +9,7 @@ defmodule ShelfWebWeb.WorkLive do
   import ShelfWebWeb.BookComponents, only: [cover: 1]
 
   alias ShelfWeb.{Format, Rpc}
+  alias ShelfWebWeb.Notes
 
   @fields [
     {"title", "Title", true},
@@ -26,7 +27,9 @@ defmodule ShelfWebWeb.WorkLive do
   @impl true
   def mount(_params, _session, socket) do
     {:ok,
-     assign(socket,
+     socket
+     |> Notes.init()
+     |> assign(
        page_title: "Book",
        book: nil,
        missing: false,
@@ -89,8 +92,10 @@ defmodule ShelfWebWeb.WorkLive do
           page_title: book["title"],
           offered: offered_tags(id, book),
           similar: similar_books(id),
-          links: links(id)
+          links: links(id),
+          note_names: Map.new(book["files"], &{&1["id"], &1["name"]})
         )
+        |> Notes.load({:work, id})
 
       {:error, {:not_found, _}} ->
         assign(socket, book: nil, missing: true, load_error: nil)
@@ -467,6 +472,9 @@ defmodule ShelfWebWeb.WorkLive do
     end
   end
 
+  def handle_event("note_" <> _ = event, params, socket),
+    do: {:noreply, Notes.handle(event, params, socket)}
+
   def handle_event("tab", %{"tab" => tab}, socket),
     do: {:noreply, push_patch(socket, to: "/works/#{socket.assigns.id}?tab=#{tab}")}
 
@@ -623,11 +631,12 @@ defmodule ShelfWebWeb.WorkLive do
 
   # -- tabs
 
-  defp tabs(book, similar, links) do
+  defp tabs(book, similar, links, notes) do
     [
       if(book["description"], do: {"description", "Description"}),
       if(book["toc"] != [] and toc_file(book), do: {"contents", "Contents"}),
       {"files", "Files (#{length(book["files"])})"},
+      if(notes != [], do: {"notes", "Highlights and notes (#{length(notes)})"}),
       if(similar != [], do: {"similar", "Similar books (#{length(similar)})"}),
       {"links", if(links == [], do: "Links", else: "Links (#{length(links)})")},
       {"manage", "Manage"}
@@ -687,7 +696,7 @@ defmodule ShelfWebWeb.WorkLive do
   end
 
   def render(assigns) do
-    tabs = tabs(assigns.book, assigns.similar, assigns.links)
+    tabs = tabs(assigns.book, assigns.similar, assigns.links, assigns.notes)
 
     assigns =
       assign(assigns,
@@ -1185,6 +1194,16 @@ defmodule ShelfWebWeb.WorkLive do
                   </form>
                 </section>
               </div>
+
+              <Notes.note_list
+                :if={@active == "notes"}
+                notes={@notes}
+                loaded={@notes_loaded}
+                error={@notes_error}
+                editing={@note_editing}
+                names={@note_names}
+                href={&Format.read_link(&1["file"], &1["locator"])}
+              />
 
               <ul :if={@active == "similar"} aria-label="Similar books" class="space-y-1">
                 <li :for={item <- @similar}>

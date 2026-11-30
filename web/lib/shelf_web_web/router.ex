@@ -47,6 +47,8 @@ defmodule ShelfWebWeb.Router do
       live "/doctor", DoctorLive
       live "/jobs", JobsLive
       live "/tools", ToolsLive
+      live "/read/:id", ReaderLive
+      live "/highlights", HighlightsLive
       live "/works/:id", WorkLive
     end
   end
