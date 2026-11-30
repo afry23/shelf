@@ -56,6 +56,11 @@ public static class EmbeddingIndexer
         var pending = PendingFiles(connection);
         var passages = 0;
         var files = 0;
+        if (pending.Count > 0)
+        {
+            progress?.Invoke(new EmbeddingProgress("files", 0, pending.Count));
+        }
+
         foreach (var file in pending)
         {
             if (cancellation.IsCancellationRequested)
@@ -169,6 +174,11 @@ public static class EmbeddingIndexer
 
         var changed = rows.Where(r => !hashes.TryGetValue(r.Seq, out var old) || old != r.Hash).ToList();
         var done = 0;
+        if (changed.Count > 0)
+        {
+            progress?.Invoke(new EmbeddingProgress("works", 0, changed.Count));
+        }
+
         foreach (var (seq, text, hash) in changed)
         {
             if (cancellation.IsCancellationRequested)

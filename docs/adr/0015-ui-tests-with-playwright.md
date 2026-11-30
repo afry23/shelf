@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted: decided by the project owner on 2026-10-18; verified on `osx-arm64`, the `linux-x64` run is the first CI run |
+| **Status** | **Superseded by [ADR 0023](0023-web-ui-as-elixir-app.md)** (M25): the Playwright browser scenarios are gone with the old UI; the app is tested with Cabbage features (`web/test/features`) and headless checks of the reader. Original status: Accepted: decided by the project owner on 2026-10-18; verified on `osx-arm64`, the `linux-x64` run is the first CI run |
 | **Date** | 2026-10-18 |
 | **Scope** | How the behavior of the web interface (PRD 8.2 views, F-WEB-4, and from slice 8 the reader, acceptance criterion 5) is tested; the license and maintenance of the test tool |
 | **Roadmap** | M4 slice `m4-ui-views`; [ADR 0009](0009-frontend-toolchain-licenses-and-maintenance.md) left the question of UI tests open |

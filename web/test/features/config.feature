@@ -1,0 +1,141 @@
+@F-APP-1 @M25
+Feature: Web app configuration
+  The web app reads its settings from a config.toml. Environment variables win over the file.
+  A missing default file is fine; a wrong value stops the start with a message that names the key.
+
+  Scenario: Defaults without a config file
+    Given there is no config file
+    When the config is loaded
+    Then the config value "server.port" is "4000"
+    And the config value "server.bind" is "127.0.0.1"
+    And the config value "shelf.binary" is "/app/shelf"
+    And the config value "shelf.library" is "/library"
+    And the config value "rpc.pool_size" is "2"
+    And the config value "rpc.timeout_ms" is "30000"
+    And the config value "ui.page_size" is "20"
+    And the config value "ui.page_sizes" is "[20, 40, 60, 80, 100]"
+    And the config value "jobs.history" is "50"
+
+  Scenario: Values from the config file
+    Given a config file:
+      """
+      [server]
+      port = 5000
+
+      [ui]
+      page_size = 40
+      page_sizes = [10, 40, 80]
+
+      [rpc]
+      pool_size = 4
+      """
+    When the config is loaded
+    Then the config value "server.port" is "5000"
+    And the config value "ui.page_size" is "40"
+    And the config value "ui.page_sizes" is "[10, 40, 80]"
+    And the config value "rpc.pool_size" is "4"
+    And the config value "rpc.timeout_ms" is "30000"
+
+  Scenario Outline: An environment variable wins over the file
+    Given a config file:
+      """
+      [server]
+      port = 5000
+
+      [ui]
+      page_size = 40
+      """
+    And the environment variable "<variable>" is "<value>"
+    When the config is loaded
+    Then the config value "<key>" is "<expected>"
+
+    Examples:
+      | variable             | value       | key             | expected    |
+      | SHELF_WEB_PORT       | 4100        | server.port     | 4100        |
+      | SHELF_WEB_PAGE_SIZE  | 60          | ui.page_size    | 60          |
+      | SHELF_BINARY         | /opt/shelf  | shelf.binary    | /opt/shelf  |
+      | SHELF_LIBRARY        | /data/books | shelf.library   | /data/books |
+      | SHELF_WEB_POOL_SIZE  | 3           | rpc.pool_size   | 3           |
+      | SHELF_WEB_JOBS_HISTORY | 10        | jobs.history    | 10          |
+
+  Scenario Outline: A wrong value is refused with the key in the message
+    Given a config file:
+      """
+      [ui]
+      page_size = 40
+      page_sizes = [20, 40]
+
+      [rpc]
+      pool_size = 2
+      """
+    And the environment variable "<variable>" is "<value>"
+    When the config is loaded
+    Then loading fails with a message containing "<message>"
+
+    Examples:
+      | variable            | value | message                              |
+      | SHELF_WEB_PAGE_SIZE | 30    | ui.page_size must be one of          |
+      | SHELF_WEB_PAGE_SIZE | many  | ui.page_size must be a positive integer |
+      | SHELF_WEB_POOL_SIZE | 0     | rpc.pool_size must be a positive integer |
+      | SHELF_WEB_PORT      | 70000 | server.port must be between 1 and 65535 |
+
+  Scenario: A file that is not TOML is refused
+    Given a config file:
+      """
+      [server
+      port = 
+      """
+    When the config is loaded
+    Then loading fails with a message containing "config.toml"
+
+  Scenario: A file named by SHELF_WEB_CONFIG must exist
+    Given the environment variable "SHELF_WEB_CONFIG" names a file that does not exist
+    When the config is loaded
+    Then loading fails with a message containing "does not exist"
+
+  Scenario Outline: A token is required unless the app listens on loopback only
+    Given there is no config file
+    And the environment variable "SHELF_WEB_BIND" is "<bind>"
+    When the config is loaded
+    Then <outcome>
+
+    Examples:
+      | bind        | outcome                                                  |
+      | 127.0.0.1   | the config value "server.token" is ""                    |
+      | ::1         | the config value "server.token" is ""                    |
+      | localhost   | the config value "server.token" is ""                    |
+      | 0.0.0.0     | loading fails with a message containing "server.token"   |
+      | 192.168.1.5 | loading fails with a message containing "server.token"   |
+      | not-an-ip   | loading fails with a message containing "server.bind"    |
+
+  Scenario: A token makes a public bind valid
+    Given a config file:
+      """
+      [server]
+      bind = "0.0.0.0"
+      token = "s3cret"
+      """
+    When the config is loaded
+    Then the config value "server.bind" is "0.0.0.0"
+    And the config value "server.token" is "s3cret"
+
+  Scenario: The token can come from the environment
+    Given a config file:
+      """
+      [server]
+      bind = "0.0.0.0"
+      """
+    And the environment variable "SHELF_WEB_TOKEN" is "from-env"
+    When the config is loaded
+    Then the config value "server.token" is "from-env"
+
+  Scenario: A production start needs a secret key base
+    Given there is no config file
+    When the config is loaded for production
+    Then loading fails with a message containing "server.secret_key_base"
+
+  Scenario: The secret key base can come from SECRET_KEY_BASE
+    Given there is no config file
+    And the environment variable "SECRET_KEY_BASE" is a text of 64 characters
+    When the config is loaded for production
+    Then the config has a secret key base

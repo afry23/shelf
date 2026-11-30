@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted for `osx-arm64`: ASP.NET Core Minimal APIs on Kestrel (`CreateSlimBuilder`), source-generated JSON, runtime OpenAPI generation and the embedded Svelte build pass W1-W11 under Native AOT and are adopted for M4; `linux-x64` not verified, see Decision |
+| **Status** | **Superseded by [ADR 0023](0023-web-ui-as-elixir-app.md)** (M25): the web server, the REST API and the embedded Svelte build are gone; the part that stays is MCP over HTTP (`Shelf.Mcp.Http`). Original status: Accepted for `osx-arm64`: ASP.NET Core Minimal APIs on Kestrel (`CreateSlimBuilder`), source-generated JSON, runtime OpenAPI generation and the embedded Svelte build pass W1-W11 under Native AOT and are adopted for M4; `linux-x64` not verified, see Decision |
 | **Date** | 2026-10-17 |
 | **Scope** | PRD F-WEB-1 (`shelf serve`, bind `127.0.0.1`), F-WEB-2 (token on other interfaces), F-WEB-3 (UI embedded, no Node.js at runtime), 7.3 (REST/JSON under `/api/v1`, files with range requests, OpenAPI generated automatically), 9.2 (Native AOT, ReadyToRun fallback), 10.2 (Web backend, Web frontend), Q1 (Svelte), risk table 14 |
 | **Roadmap** | M0 "AOT spike", web part only: ASP.NET Core Minimal APIs (JSON API, range requests, embedded Svelte build, access token); exit criterion "every incompatible library has a documented fallback", on `osx-arm64` only |

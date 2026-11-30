@@ -10,3 +10,9 @@ TestResults
 vendor/sqlite-vec
 docs
 tests
+web/_build
+web/deps
+web/assets/node_modules
+web/priv/static/assets
+web/priv/static/pdfjs
+web/test

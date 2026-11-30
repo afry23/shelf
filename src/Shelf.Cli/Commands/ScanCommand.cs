@@ -7,7 +7,7 @@ namespace Shelf.Cli.Commands;
 /// <summary><c>shelf scan</c>: brings the index in line with the folders, looking only at what changed (F-LIB-7).</summary>
 internal static class ScanCommand
 {
-    public static Command Create(Option<bool> json, TextWriter stdout, TextWriter stderr, CliEnvironment environment)
+    public static Command Create(Option<bool> json, Option<string?> progressOption, TextWriter stdout, TextWriter stderr, CliEnvironment environment)
     {
         var library = LibraryContext.CreateOption();
         var command = new Command("scan", "Update the index with the changes in the library folders");
@@ -15,7 +15,8 @@ internal static class ScanCommand
         command.SetAction(parseResult =>
         {
             var context = LibraryContext.Open(parseResult.GetValue(library), environment, stderr);
-            var result = LibraryScanner.Scan(context.Root);
+            var progress = ProgressReporter.From(parseResult, progressOption, stderr);
+            var result = LibraryScanner.Scan(context.Root, p => progress.Report(p.Phase, p.Done, p.Total), environment.Cancellation);
 
             // A cover is made for the works that have a file which was read just now; a scan that read nothing opens no file.
             CoverReport.Warn(LibraryCovers.FillFor(context.Root, result.ReadFiles), stderr);
@@ -39,7 +40,8 @@ internal static class ScanCommand
                     ("removedFiles", result.RemovedFiles),
                     ("unchangedFiles", result.UnchangedFiles),
                     ("untracked", result.Untracked.Count),
-                    ("problems", result.Problems.Count)));
+                    ("problems", result.Problems.Count),
+                    ("interrupted", result.Interrupted)));
             }
             else
             {
@@ -51,7 +53,12 @@ internal static class ScanCommand
                 stdout.WriteLine(Summary(result));
             }
 
-            return result.Problems.Count == 0 ? ExitCodes.Success : ExitCodes.Error;
+            if (result.Interrupted)
+            {
+                stderr.WriteLine("interrupted: some files were not read; run the same command again to continue");
+            }
+
+            return result.Problems.Count == 0 && !result.Interrupted ? ExitCodes.Success : ExitCodes.Error;
         });
         return command;
     }

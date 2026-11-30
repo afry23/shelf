@@ -47,6 +47,9 @@ msbuild.wrn
 node_modules/
 package-lock.json
 package.json
+# ... except the libraries of the reader of the web app (npm ci reads them)
+!web/assets/package.json
+!web/assets/package-lock.json
 
 # Reqnroll generated code-behind
 *.feature.cs

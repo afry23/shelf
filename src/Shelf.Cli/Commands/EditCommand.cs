@@ -22,7 +22,8 @@ internal static class EditCommand
             Arity = ArgumentArity.ZeroOrOne,
         };
         var queries = Many("--query", "Change all works that this search finds, as shelf search does (repeat for several: a work found by any of them is changed). Shows the change; --apply writes it");
-        var apply = new Option<bool>("--apply") { Description = "With --query: write the change (without it, the change is only shown)" };
+        var ids = Many("--id", "Change the work with this ID (repeat for several; with --query: the works of both). Shows the change; --apply writes it");
+        var apply = new Option<bool>("--apply") { Description = "With --query or --id: write the change (without it, the change is only shown)" };
         var title = Text("--title", "New title");
         var subtitle = Text("--subtitle", "Subtitle; \"\" removes it");
         var authors = Many("--author", "Author (repeat for several); replaces all authors");
@@ -46,7 +47,7 @@ internal static class EditCommand
 
         var command = new Command("edit", "Change the metadata of a work");
         command.Arguments.Add(reference);
-        foreach (var option in new Option[] { queries, apply, title, subtitle, authors, year, language, isbn, publisher, series, seriesIndex, edition, citeKey, description, tags, addTags, removeTags, addRelated, removeRelated, rating, status, library })
+        foreach (var option in new Option[] { queries, ids, apply, title, subtitle, authors, year, language, isbn, publisher, series, seriesIndex, edition, citeKey, description, tags, addTags, removeTags, addRelated, removeRelated, rating, status, library })
         {
             command.Options.Add(option);
         }
@@ -152,8 +153,15 @@ internal static class EditCommand
             }
 
             var searches = parseResult.GetValue(queries) ?? [];
+            var workIds = parseResult.GetValue(ids) ?? [];
             var named = parseResult.GetValue(reference);
-            if (searches.Length > 0)
+            var badId = workIds.FirstOrDefault(i => !Ulid.TryParse(i, out _));
+            if (badId is not null)
+            {
+                problem ??= $"--id: '{badId}' is not the ID of a work";
+            }
+
+            if (searches.Length + workIds.Length > 0)
             {
                 // One value for many works: what has to be unique per work cannot be set this way.
                 var refused = new (bool Given, string Option)[]
@@ -164,16 +172,16 @@ internal static class EditCommand
                 }.FirstOrDefault(r => r.Given);
                 if (refused.Given)
                 {
-                    problem ??= $"{refused.Option} cannot be used with --query: it would give many works the same value";
+                    problem ??= $"{refused.Option} cannot be used with --query or --id: it would give many works the same value";
                 }
                 else if (named is not null)
                 {
-                    problem ??= "give either a work or --query, not both";
+                    problem ??= "give either a work or --id/--query, not both";
                 }
             }
             else if (named is null)
             {
-                problem ??= "give a work or --query";
+                problem ??= "give a work, --id or --query";
             }
 
             if (problem is null && changed.Count == 0)
@@ -188,9 +196,9 @@ internal static class EditCommand
             }
 
             var context = LibraryContext.Open(parseResult.GetValue(library), environment, stderr);
-            if (searches.Length > 0)
+            if (searches.Length + workIds.Length > 0)
             {
-                return Bulk(context, searches, changed, edits, parseResult.GetValue(apply), parseResult.GetValue(json), stdout, stderr);
+                return Bulk(context, searches, workIds, changed, edits, parseResult.GetValue(apply), parseResult.GetValue(json), stdout, stderr);
             }
 
             var work = WorkSupport.Resolve(context, environment, named!);
@@ -229,7 +237,7 @@ internal static class EditCommand
         return command;
     }
 
-    private static int Bulk(LibraryContext context, string[] texts, List<string> changed, List<Func<WorkSidecar, WorkSidecar>> edits, bool apply, bool json, TextWriter stdout, TextWriter stderr)
+    private static int Bulk(LibraryContext context, string[] texts, string[] workIds, List<string> changed, List<Func<WorkSidecar, WorkSidecar>> edits, bool apply, bool json, TextWriter stdout, TextWriter stderr)
     {
         var searches = new List<SearchQuery>();
         try
@@ -252,7 +260,7 @@ internal static class EditCommand
             return ExitCodes.Usage;
         }
 
-        var ids = LibraryBulkEdit.Select(context.Root, searches);
+        var ids = LibraryBulkEdit.Select(context.Root, workIds.Select(Ulid.Parse), searches);
         var fields = changed.Select(f => f == "status" ? "readStatus" : f).ToList();
         BulkEditOutcome outcome;
         try

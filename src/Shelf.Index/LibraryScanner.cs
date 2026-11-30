@@ -25,7 +25,8 @@ public sealed record ScanResult(
     int UnchangedFiles,
     IReadOnlyList<string> Untracked,
     IReadOnlyList<ReindexProblem> Problems,
-    IReadOnlyList<string> ReadFiles);
+    IReadOnlyList<string> ReadFiles,
+    bool Interrupted = false);
 
 /// <summary>
 /// Brings the index in line with the folders and sidecars of a library (F-LIB-7). Only what changed is looked
@@ -40,19 +41,22 @@ public sealed record ScanResult(
 public static class LibraryScanner
 {
     /// <exception cref="IndexException">There is no index, or it has another schema version (run reindex).</exception>
-    public static ScanResult Scan(string root)
+    public static ScanResult Scan(string root) => Scan(root, null, CancellationToken.None);
+
+    /// <summary>A scan that reports its progress and stops at a safe point when <paramref name="cancellation"/> is cancelled (<see cref="ScanResult.Interrupted"/>).</summary>
+    public static ScanResult Scan(string root, Action<IndexProgress>? progress, CancellationToken cancellation)
     {
         ArgumentException.ThrowIfNullOrEmpty(root);
         root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         using var connection = IndexDatabase.OpenWrite(IndexDatabase.PathFor(root));
-        var result = Run(connection, root, [], reconcileWorks: true);
+        var result = Run(connection, root, [], reconcileWorks: true, progress, cancellation);
         IndexDatabase.Checkpoint(connection);
         return result;
     }
 
     /// <param name="problems">Collects what could not be used; the same list is in the result.</param>
     /// <param name="reconcileWorks">False right after a rebuild, which has just read every sidecar.</param>
-    internal static ScanResult Run(SqliteConnection connection, string root, List<ReindexProblem> problems, bool reconcileWorks)
+    internal static ScanResult Run(SqliteConnection connection, string root, List<ReindexProblem> problems, bool reconcileWorks, Action<IndexProgress>? progress, CancellationToken cancellation)
     {
         using var writer = new IndexWriter(connection);
         int newWorks = 0, updatedWorks = 0, removedWorks = 0, removedFiles = 0;
@@ -145,6 +149,10 @@ public static class LibraryScanner
         }
 
         var items = needs.Select(n => (n.FullPath, n.KnownSha)).ToList();
+        var interrupted = false;
+        progress?.Invoke(new IndexProgress("scan", 0, items.Count));
+        try
+        {
         FileAnalyzer.ForEach(items, (index, analysis) =>
         {
             var need = needs[index];
@@ -184,7 +192,14 @@ public static class LibraryScanner
             }
 
             transaction.Commit();
-        });
+            progress?.Invoke(new IndexProgress("scan", index + 1, items.Count));
+        }, cancellation);
+        }
+        catch (OperationCanceledException)
+        {
+            // Every file that was read has its own committed transaction: what is done stays, the next scan does the rest.
+            interrupted = true;
+        }
 
         // Nothing to write after a scan that found nothing: skip the transaction. The mirror of the queue is
         // refreshed when the queue changed or its size differs from the mirror (a hand-edited file); a reindex
@@ -228,7 +243,8 @@ public static class LibraryScanner
             unchanged + touched,
             untracked,
             problems,
-            readFiles);
+            readFiles,
+            interrupted);
     }
 
     // ---- works ----

@@ -47,13 +47,19 @@ public sealed record SemanticSettings(string Model)
 /// <summary>The MCP server (PRD 7.2).</summary>
 /// <param name="MaxChars">Hard maximum for <c>maxChars</c> of the tool <c>read_passage</c>.</param>
 /// <param name="ReadOnly">The tools that change something (<c>add_tags</c>, <c>remove_tags</c>, <c>add_note</c>) are not offered.</param>
-public sealed record McpSettings(int MaxChars, bool ReadOnly = false)
+/// <param name="Port">The port of <c>shelf mcp --http</c>; 0 lets the system choose one. Set in the global config only.</param>
+/// <param name="Bind">The IP address of <c>shelf mcp --http</c>; a loopback address unless a token is set. Global config only.</param>
+/// <param name="Token">The access token of <c>shelf mcp --http</c>; null when none is set (an empty value counts as none). Global config only: a token must not travel with a library folder.</param>
+public sealed record McpSettings(int MaxChars, bool ReadOnly = false, int Port = McpSettings.DefaultHttpPort, string Bind = McpSettings.DefaultBind, string? Token = null)
 {
     public const int DefaultMaxChars = 20_000;
     public const int LargestMaxChars = 1_000_000;
 
-    /// <summary>The port of <c>shelf mcp --http</c>, next to the 8420 of the web server.</summary>
+    /// <summary>The port of <c>shelf mcp --http</c>.</summary>
     public const int DefaultHttpPort = 8421;
+
+    /// <summary>The address of <c>shelf mcp --http</c>: loopback only.</summary>
+    public const string DefaultBind = "127.0.0.1";
 
     public static McpSettings Default { get; } = new(DefaultMaxChars);
 }
@@ -63,23 +69,6 @@ public sealed record McpSettings(int MaxChars, bool ReadOnly = false)
 public sealed record ReaderSettings(string PreferredFormat)
 {
     public static ReaderSettings Default { get; } = new("epub");
-}
-
-/// <summary>The web server (F-WEB-1, F-WEB-2). Set in the global config only: a token must not travel with a library folder.</summary>
-/// <param name="Port">The port; 0 lets the system choose one.</param>
-/// <param name="Bind">The IP address to listen on; a loopback address unless a token is set.</param>
-/// <param name="Token">The access token; null when none is set (an empty value counts as none).</param>
-/// <param name="PageSize">How many works a page of the library view holds when the address does not say (F-WEB-6).</param>
-public sealed record WebSettings(int Port, string Bind, string? Token, int PageSize = WebSettings.DefaultPageSize)
-{
-    public const int DefaultPort = 8420;
-    public const string DefaultBind = "127.0.0.1";
-    public const int DefaultPageSize = 20;
-
-    /// <summary>The most works a page can hold; the limit of the API.</summary>
-    public const int LargestPageSize = 100;
-
-    public static WebSettings Default { get; } = new(DefaultPort, DefaultBind, null);
 }
 
 /// <summary>A library named in the global config (F-LIB-1).</summary>
@@ -106,15 +95,17 @@ public sealed class ShelfSettings
     private const string McpMaxCharsKey = "mcp.max_chars";
     private const string McpReadOnlyKey = "mcp.read_only";
     private const string PreferredFormatKey = "reader.preferred_format";
-    private const string WebPortKey = "web.port";
-    private const string WebBindKey = "web.bind";
-    private const string WebTokenKey = "web.token";
-    private const string WebPageSizeKey = "web.page_size";
+    private const string McpPortKey = "mcp.port";
+    private const string McpBindKey = "mcp.bind";
+    private const string McpTokenKey = "mcp.token";
+
+    // The keys of the web server that `shelf serve` had; the web app has its own config now.
+    private static readonly HashSet<string> MovedWebKeys = ["web.port", "web.bind", "web.token", "web.page_size"];
     private const string DefaultLibraryKey = "default_library";
     private const string LibrariesKey = "libraries";
 
     private static readonly HashSet<string> LibraryKeys = [AutoMergeKey, ReviewKey, MaxHammingKey, AutoHammingKey, ProbableHammingKey, ProbableCosineKey, PatternKey, PaperPatternKey, UnpaywallEmailKey, ConvertCommandKey, ConvertTimeoutKey, ModelKey, McpMaxCharsKey, McpReadOnlyKey, PreferredFormatKey];
-    private static readonly HashSet<string> GlobalKeys = [AutoMergeKey, ReviewKey, MaxHammingKey, AutoHammingKey, ProbableHammingKey, ProbableCosineKey, PatternKey, PaperPatternKey, UnpaywallEmailKey, ConvertCommandKey, ConvertTimeoutKey, ModelKey, McpMaxCharsKey, McpReadOnlyKey, PreferredFormatKey, WebPortKey, WebBindKey, WebTokenKey, WebPageSizeKey, DefaultLibraryKey, LibrariesKey];
+    private static readonly HashSet<string> GlobalKeys = [AutoMergeKey, ReviewKey, MaxHammingKey, AutoHammingKey, ProbableHammingKey, ProbableCosineKey, PatternKey, PaperPatternKey, UnpaywallEmailKey, ConvertCommandKey, ConvertTimeoutKey, ModelKey, McpMaxCharsKey, McpReadOnlyKey, PreferredFormatKey, McpPortKey, McpBindKey, McpTokenKey, DefaultLibraryKey, LibrariesKey];
 
     private ShelfSettings(
         GroupingSettings grouping,
@@ -124,7 +115,6 @@ public sealed class ShelfSettings
         SemanticSettings semantic,
         McpSettings mcp,
         ReaderSettings reader,
-        WebSettings web,
         IReadOnlyList<LibraryEntry> libraries,
         string? defaultLibrary,
         IReadOnlyList<string> warnings)
@@ -136,7 +126,6 @@ public sealed class ShelfSettings
         Semantic = semantic;
         Mcp = mcp;
         Reader = reader;
-        Web = web;
         Libraries = libraries;
         DefaultLibrary = defaultLibrary;
         Warnings = warnings;
@@ -156,7 +145,6 @@ public sealed class ShelfSettings
 
     public ReaderSettings Reader { get; }
 
-    public WebSettings Web { get; }
 
     /// <summary>Libraries from <c>[[libraries]]</c> of the global config; the per-library config cannot add any.</summary>
     public IReadOnlyList<LibraryEntry> Libraries { get; }
@@ -168,7 +156,7 @@ public sealed class ShelfSettings
     public IReadOnlyList<string> Warnings { get; }
 
     /// <summary>Settings without any config file.</summary>
-    public static ShelfSettings Defaults { get; } = new(GroupingSettings.Default, OrganizeSettings.Default, FetchSettings.Default, ConvertSettings.Default, SemanticSettings.Default, McpSettings.Default, ReaderSettings.Default, WebSettings.Default, [], null, []);
+    public static ShelfSettings Defaults { get; } = new(GroupingSettings.Default, OrganizeSettings.Default, FetchSettings.Default, ConvertSettings.Default, SemanticSettings.Default, McpSettings.Default, ReaderSettings.Default, [], null, []);
 
     /// <exception cref="ConfigException">A known key has the wrong type or an invalid value.</exception>
     public static ShelfSettings Resolve(ConfigDocument? global, ConfigDocument? library)
@@ -235,7 +223,7 @@ public sealed class ShelfSettings
             throw new ConfigException($"{source}: {AutoHammingKey}: must not exceed {MaxHammingKey}", source, key: AutoHammingKey);
         }
 
-        var web = global is null ? WebSettings.Default : ReadWeb(global);
+        var mcpHttp = global is null ? McpSettings.Default : ReadMcpHttp(global);
         var libraries = global is null ? [] : ReadLibraries(global);
         var defaultLibrary = global?.GetString(DefaultLibraryKey);
         if (defaultLibrary is not null && !libraries.Any(l => l.Name == defaultLibrary))
@@ -246,14 +234,18 @@ public sealed class ShelfSettings
                 key: DefaultLibraryKey);
         }
 
-        return new ShelfSettings(new GroupingSettings(autoMerge, review, maxHamming, autoHamming, probableHamming, probableCosine), new OrganizeSettings(pattern, paperPattern), new FetchSettings(unpaywallEmail), new ConvertSettings(convertCommand, convertTimeout), new SemanticSettings(model), new McpSettings(maxChars, readOnly), new ReaderSettings(preferredFormat), web, libraries, defaultLibrary, warnings);
+        return new ShelfSettings(new GroupingSettings(autoMerge, review, maxHamming, autoHamming, probableHamming, probableCosine), new OrganizeSettings(pattern, paperPattern), new FetchSettings(unpaywallEmail), new ConvertSettings(convertCommand, convertTimeout), new SemanticSettings(model), new McpSettings(maxChars, readOnly, mcpHttp.Port, mcpHttp.Bind, mcpHttp.Token), new ReaderSettings(preferredFormat), libraries, defaultLibrary, warnings);
     }
 
     private static void Warn(ConfigDocument document, HashSet<string> known, List<string> warnings)
     {
         foreach (var key in document.LeafKeys())
         {
-            if (!known.Contains(key))
+            if (MovedWebKeys.Contains(key))
+            {
+                warnings.Add($"{document.SourceName}: '{key}' moved to the web app config (shelf serve is gone)");
+            }
+            else if (!known.Contains(key))
             {
                 warnings.Add($"{document.SourceName}: unknown key '{key}'");
             }
@@ -323,28 +315,22 @@ public sealed class ShelfSettings
         return name;
     }
 
-    private static WebSettings ReadWeb(ConfigDocument document)
+    private static McpSettings ReadMcpHttp(ConfigDocument document)
     {
-        var port = document.GetInteger(WebPortKey);
+        var port = document.GetInteger(McpPortKey);
         if (port is < 0 or > 65535)
         {
-            throw new ConfigException($"{document.SourceName}: {WebPortKey}: must be between 0 and 65535", document.SourceName, key: WebPortKey);
+            throw new ConfigException($"{document.SourceName}: {McpPortKey}: must be between 0 and 65535", document.SourceName, key: McpPortKey);
         }
 
-        var bind = document.GetString(WebBindKey);
+        var bind = document.GetString(McpBindKey);
         if (bind is { Length: 0 })
         {
-            throw new ConfigException($"{document.SourceName}: {WebBindKey}: must not be empty", document.SourceName, key: WebBindKey);
+            throw new ConfigException($"{document.SourceName}: {McpBindKey}: must not be empty", document.SourceName, key: McpBindKey);
         }
 
-        var pageSize = document.GetInteger(WebPageSizeKey);
-        if (pageSize is < 1 or > WebSettings.LargestPageSize)
-        {
-            throw new ConfigException($"{document.SourceName}: {WebPageSizeKey}: must be between 1 and {WebSettings.LargestPageSize}", document.SourceName, key: WebPageSizeKey);
-        }
-
-        var token = document.GetString(WebTokenKey);
-        return new WebSettings((int?)port ?? WebSettings.DefaultPort, bind ?? WebSettings.DefaultBind, string.IsNullOrEmpty(token) ? null : token, (int?)pageSize ?? WebSettings.DefaultPageSize);
+        var token = document.GetString(McpTokenKey);
+        return new McpSettings(McpSettings.DefaultMaxChars, false, (int?)port ?? McpSettings.DefaultHttpPort, bind ?? McpSettings.DefaultBind, string.IsNullOrEmpty(token) ? null : token);
     }
 
     private static string? ReadEmail(ConfigDocument document, string key)

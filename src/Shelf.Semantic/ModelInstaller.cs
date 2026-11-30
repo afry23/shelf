@@ -40,11 +40,19 @@ public static class ModelInstaller
         }
 
         var sources = model.Files.ToDictionary(f => f, f => Locate(sourceFolder, f));
-        return Install(model, libraryRoot, InstallStatus.Installed, log, file => File.OpenRead(sources[file]));
+        return Install(model, libraryRoot, InstallStatus.Installed, log, null, CancellationToken.None, file => File.OpenRead(sources[file]));
     }
 
     /// <exception cref="ModelInstallException"/>
-    public static InstallResult Download(ModelDefinition model, string libraryRoot, IModelDownloader downloader, Action<string>? log = null)
+    public static InstallResult Download(ModelDefinition model, string libraryRoot, IModelDownloader downloader, Action<string>? log = null) =>
+        Download(model, libraryRoot, downloader, log, null, CancellationToken.None);
+
+    /// <summary>
+    /// Downloads the model and reports its progress (<c>model</c>, KiB done of KiB in all). A cancelled download throws
+    /// <see cref="OperationCanceledException"/> and leaves nothing behind.
+    /// </summary>
+    /// <exception cref="ModelInstallException"/>
+    public static InstallResult Download(ModelDefinition model, string libraryRoot, IModelDownloader downloader, Action<string>? log, Action<Shelf.Index.IndexProgress>? progress, CancellationToken cancellation)
     {
         var folder = FolderFor(libraryRoot, model.Name);
         if (IsInstalled(model, folder))
@@ -54,7 +62,7 @@ public static class ModelInstaller
 
         try
         {
-            return Install(model, libraryRoot, InstallStatus.Downloaded, log, file =>
+            return Install(model, libraryRoot, InstallStatus.Downloaded, log, progress, cancellation, file =>
             {
                 log?.Invoke($"downloading {file.Name} ({file.Size / (1024 * 1024)} MiB)");
                 return downloader.Open(file.Url);
@@ -79,8 +87,11 @@ public static class ModelInstaller
         throw new ModelInstallException($"{file.Name} not found in {sourceFolder}");
     }
 
-    private static InstallResult Install(ModelDefinition model, string libraryRoot, InstallStatus status, Action<string>? log, Func<ModelFile, Stream> open)
+    private static InstallResult Install(ModelDefinition model, string libraryRoot, InstallStatus status, Action<string>? log, Action<Shelf.Index.IndexProgress>? progress, CancellationToken cancellation, Func<ModelFile, Stream> open)
     {
+        var totalKib = (int)(model.Files.Sum(f => f.Size) / 1024);
+        long doneBytes = 0;
+        progress?.Invoke(new Shelf.Index.IndexProgress("model", 0, totalKib));
         var final = FolderFor(libraryRoot, model.Name);
         var staging = final.Directory + StagingSuffix;
         if (Directory.Exists(staging))
@@ -101,6 +112,9 @@ public static class ModelInstaller
                 int read;
                 while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
                 {
+                    cancellation.ThrowIfCancellationRequested();
+                    doneBytes += read;
+                    progress?.Invoke(new Shelf.Index.IndexProgress("model", (int)Math.Min(doneBytes / 1024, totalKib), totalKib));
                     hash.AppendData(buffer, 0, read);
                     target.Write(buffer, 0, read);
                 }

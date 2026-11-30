@@ -6,7 +6,7 @@ namespace Shelf.Cli.Commands;
 /// <summary><c>shelf reindex</c>: rebuilds the index from the files and sidecars (F-LIB-6).</summary>
 internal static class ReindexCommand
 {
-    public static Command Create(Option<bool> json, TextWriter stdout, TextWriter stderr, CliEnvironment environment)
+    public static Command Create(Option<bool> json, Option<string?> progressOption, TextWriter stdout, TextWriter stderr, CliEnvironment environment)
     {
         var library = LibraryContext.CreateOption();
         var metadataOnly = new Option<bool>("--metadata-only")
@@ -31,15 +31,21 @@ internal static class ReindexCommand
         command.SetAction(parseResult =>
         {
             var context = LibraryContext.Open(parseResult.GetValue(library), environment, stderr);
+            var progress = ProgressReporter.From(parseResult, progressOption, stderr);
             if (parseResult.GetValue(embeddings))
             {
-                return EmbeddingsRunner.Run(context, parseResult.GetValue(json), stdout, stderr, environment);
+                return EmbeddingsRunner.Run(context, parseResult.GetValue(json), stdout, stderr, environment, progress);
             }
 
-            var result = LibraryReindexer.Rebuild(context.Root, includeContent: !parseResult.GetValue(metadataOnly));
+            var result = LibraryReindexer.Rebuild(
+                context.Root,
+                includeContent: !parseResult.GetValue(metadataOnly),
+                vectorExtension: null,
+                progress: p => progress.Report(p.Phase, p.Done, p.Total),
+                cancellation: environment.Cancellation);
 
             // Every file was read again, so every work without a cover gets its chance (a plain scan would not give it one).
-            if (!parseResult.GetValue(metadataOnly))
+            if (!parseResult.GetValue(metadataOnly) && !result.Interrupted)
             {
                 CoverReport.Warn(LibraryCovers.FillAll(context.Root), stderr);
             }
@@ -51,7 +57,7 @@ internal static class ReindexCommand
 
             if (parseResult.GetValue(json))
             {
-                stdout.WriteLine(JsonOutput.Object(("works", result.Works), ("files", result.Files), ("problems", result.Problems.Count)));
+                stdout.WriteLine(JsonOutput.Object(("works", result.Works), ("files", result.Files), ("problems", result.Problems.Count), ("interrupted", result.Interrupted)));
             }
             else
             {
@@ -60,7 +66,12 @@ internal static class ReindexCommand
                 stdout.WriteLine($"Indexed {result.Works} {(result.Works == 1 ? "work" : "works")} with {result.Files} {(result.Files == 1 ? "file" : "files")}{suffix}");
             }
 
-            return result.Problems.Count == 0 ? ExitCodes.Success : ExitCodes.Error;
+            if (result.Interrupted)
+            {
+                stderr.WriteLine("interrupted: the index was not changed or is not complete; run the same command again");
+            }
+
+            return result.Problems.Count == 0 && !result.Interrupted ? ExitCodes.Success : ExitCodes.Error;
         });
         return command;
     }

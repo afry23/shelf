@@ -84,19 +84,23 @@ internal static class FileAnalyzer
     /// <paramref name="apply"/> one at a time and in the order of <paramref name="items"/>, so that the outcome
     /// does not depend on thread timing. Memory is bounded by one batch.
     /// </summary>
-    public static void ForEach(IReadOnlyList<(string Path, string? KnownSha256)> items, Action<int, FileAnalysis> apply)
+    public static void ForEach(IReadOnlyList<(string Path, string? KnownSha256)> items, Action<int, FileAnalysis> apply) => ForEach(items, apply, CancellationToken.None);
+
+    public static void ForEach(IReadOnlyList<(string Path, string? KnownSha256)> items, Action<int, FileAnalysis> apply, CancellationToken cancellation)
     {
         for (var start = 0; start < items.Count; start += BatchSize)
         {
+            cancellation.ThrowIfCancellationRequested();
             var count = Math.Min(BatchSize, items.Count - start);
             var results = new FileAnalysis[count];
             Parallel.For(
                 0,
                 count,
-                new ParallelOptions { MaxDegreeOfParallelism = MaxWorkers },
+                new ParallelOptions { MaxDegreeOfParallelism = MaxWorkers, CancellationToken = cancellation },
                 i => results[i] = Analyze(items[start + i].Path, items[start + i].KnownSha256));
             for (var i = 0; i < count; i++)
             {
+                cancellation.ThrowIfCancellationRequested();
                 apply(start + i, results[i]);
             }
         }

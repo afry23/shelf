@@ -26,11 +26,27 @@ public static class LibraryBulkEdit
 
     /// <summary>The works that at least one of the queries finds, each once, in the order of their first appearance.</summary>
     /// <exception cref="IndexException">There is no usable index.</exception>
-    public static IReadOnlyList<Ulid> Select(string root, IEnumerable<SearchQuery> queries)
+    public static IReadOnlyList<Ulid> Select(string root, IEnumerable<SearchQuery> queries) => Select(root, [], queries);
+
+    /// <summary>
+    /// The works with these IDs, in the order given, then the works that at least one of the queries finds; each work once (F-BLK-3).
+    /// An ID is not looked up here: <see cref="Run"/> refuses one that no work has.
+    /// </summary>
+    /// <exception cref="IndexException">There is no usable index.</exception>
+    public static IReadOnlyList<Ulid> Select(string root, IEnumerable<Ulid> ids, IEnumerable<SearchQuery> queries)
     {
+        ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(queries);
         var seen = new HashSet<Ulid>();
         var selected = new List<Ulid>();
+        foreach (var id in ids)
+        {
+            if (seen.Add(id))
+            {
+                selected.Add(id);
+            }
+        }
+
         foreach (var query in queries)
         {
             foreach (var id in LibraryTags.Find(root, query))

@@ -25,24 +25,27 @@ Feature: Bookmarks of a file
       """
     And I have run shelf with arguments "reindex --library library"
 
-  # ---- over HTTP ----
+  # ---- over rpc ----
 
   Scenario Outline: A bookmark is stored in annotations.json next to book.json
-    Given the web server is running on the library "library"
-    When I send "POST /api/v1/files/<file>/annotations" with the JSON:
+    Given the rpc server is running on the library "library"
+    When I call rpc "annotations.add" with:
       """
-      { "kind": "bookmark", "locator": "<locator>", "note": "<label>" }
+      { "file": "<file>", "kind": "bookmark", "locator": "<locator>", "note": "<label>" }
       """
-    Then the response status is 201
-    And the JSON field "kind" of the response is "bookmark"
-    And the JSON field "locator" of the response is "<locator>"
-    And the JSON field "note" of the response is "<label>"
-    And the JSON field "quote" of the response is null
-    And the JSON field "color" of the response is null
+    Then the rpc answer is a success
+    And the rpc result field "kind" is "bookmark"
+    And the rpc result field "locator" is "<locator>"
+    And the rpc result field "note" is "<label>"
+    And the rpc result field "quote" is null
+    And the rpc result field "color" is null
     And the file "library/<folder>/annotations.json" contains "<locator>"
-    When I request "GET /api/v1/files/<file>/annotations"
-    Then the JSON array "" of the response has 1 entries
-    And the JSON field "[0].kind" of the response is "bookmark"
+    When I call rpc "annotations.list" with:
+      """
+      { "file": "<file>" }
+      """
+    Then the rpc result array "" has 1 entries
+    And the rpc result field "[0].kind" is "bookmark"
 
     Examples:
       | file                               | folder                             | locator                     | label          |
@@ -50,101 +53,110 @@ Feature: Bookmarks of a file
       | 01J9Z3K0000000000000000002~es.pdf  | Alander/Event Sourcing in Practice | page=2                      | Read model     |
 
   Scenario: A bookmark does not need a label
-    Given the web server is running on the library "library"
-    When I send "POST /api/v1/files/01J9Z3K0000000000000000002~es.pdf/annotations" with the JSON:
+    Given the rpc server is running on the library "library"
+    When I call rpc "annotations.add" with:
       """
-      { "kind": "bookmark", "locator": "page=1" }
+      { "file": "01J9Z3K0000000000000000002~es.pdf", "kind": "bookmark", "locator": "page=1" }
       """
-    Then the response status is 201
-    And the JSON field "note" of the response is null
+    Then the rpc answer is a success
+    And the rpc result field "note" is null
 
   Scenario: A second bookmark at the same place is the first one
-    Given the web server is running on the library "library"
-    And I send "POST /api/v1/files/01J9Z3K0000000000000000002~es.pdf/annotations" with the JSON:
+    Given the rpc server is running on the library "library"
+    And I call rpc "annotations.add" with:
       """
-      { "kind": "bookmark", "locator": "page=2" }
+      { "file": "01J9Z3K0000000000000000002~es.pdf", "kind": "bookmark", "locator": "page=2" }
       """
-    And I note the JSON field "id" of the response as the entry
-    When I send "POST /api/v1/files/01J9Z3K0000000000000000002~es.pdf/annotations" with the JSON:
+    And I remember the rpc result field "id" as "entry"
+    When I call rpc "annotations.add" with:
       """
-      { "kind": "bookmark", "locator": "page=2" }
+      { "file": "01J9Z3K0000000000000000002~es.pdf", "kind": "bookmark", "locator": "page=2" }
       """
-    Then the response status is 200
-    When I request "GET /api/v1/files/01J9Z3K0000000000000000002~es.pdf/annotations"
-    Then the JSON array "" of the response has 1 entries
+    Then the rpc answer is a success
+    When I call rpc "annotations.list" with:
+      """
+      { "file": "01J9Z3K0000000000000000002~es.pdf" }
+      """
+    Then the rpc result array "" has 1 entries
 
   Scenario: The label of a bookmark can be changed and removed
-    Given the web server is running on the library "library"
-    And I send "POST /api/v1/files/01J9Z3K0000000000000000002~es.pdf/annotations" with the JSON:
+    Given the rpc server is running on the library "library"
+    And I call rpc "annotations.add" with:
       """
-      { "kind": "bookmark", "locator": "page=2", "note": "Read model" }
+      { "file": "01J9Z3K0000000000000000002~es.pdf", "kind": "bookmark", "locator": "page=2", "note": "Read model" }
       """
-    And I note the JSON field "id" of the response as the entry
-    When I send "PATCH /api/v1/files/01J9Z3K0000000000000000002~es.pdf/annotations/{entry}" with the JSON:
+    And I remember the rpc result field "id" as "entry"
+    When I call rpc "annotations.update" with:
       """
-      { "note": "Projections" }
+      { "file": "01J9Z3K0000000000000000002~es.pdf", "annotation": "<entry>", "patch": { "note": "Projections" } }
       """
-    Then the response status is 200
-    And the JSON field "note" of the response is "Projections"
-    When I send "PATCH /api/v1/files/01J9Z3K0000000000000000002~es.pdf/annotations/{entry}" with the JSON:
+    Then the rpc answer is a success
+    And the rpc result field "note" is "Projections"
+    When I call rpc "annotations.update" with:
       """
-      { "note": null }
+      { "file": "01J9Z3K0000000000000000002~es.pdf", "annotation": "<entry>", "patch": { "note": null } }
       """
-    Then the response status is 200
-    And the JSON field "note" of the response is null
-    And the JSON field "kind" of the response is "bookmark"
+    Then the rpc answer is a success
+    And the rpc result field "note" is null
+    And the rpc result field "kind" is "bookmark"
 
   Scenario: A bookmark can be deleted
-    Given the web server is running on the library "library"
-    And I send "POST /api/v1/files/01J9Z3K0000000000000000002~es.pdf/annotations" with the JSON:
+    Given the rpc server is running on the library "library"
+    And I call rpc "annotations.add" with:
       """
-      { "kind": "bookmark", "locator": "page=2" }
+      { "file": "01J9Z3K0000000000000000002~es.pdf", "kind": "bookmark", "locator": "page=2" }
       """
-    And I note the JSON field "id" of the response as the entry
-    When I send "DELETE /api/v1/files/01J9Z3K0000000000000000002~es.pdf/annotations/{entry}" with the JSON:
+    And I remember the rpc result field "id" as "entry"
+    When I call rpc "annotations.delete" with:
       """
-      {}
+      { "file": "01J9Z3K0000000000000000002~es.pdf", "annotation": "<entry>" }
       """
-    Then the response status is 204
-    When I request "GET /api/v1/files/01J9Z3K0000000000000000002~es.pdf/annotations"
-    Then the JSON array "" of the response has 0 entries
+    Then the rpc answer is a success
+    When I call rpc "annotations.list" with:
+      """
+      { "file": "01J9Z3K0000000000000000002~es.pdf" }
+      """
+    Then the rpc result array "" has 0 entries
 
   Scenario Outline: A bookmark that cannot be set is refused and nothing changes
-    Given the web server is running on the library "library"
+    Given the rpc server is running on the library "library"
     And I take a snapshot of the folder "library"
-    When I send "POST /api/v1/files/01J9Z3K0000000000000000002~es.pdf/annotations" with the JSON:
+    When I call rpc "annotations.add" with:
       """
       <body>
       """
-    Then the response status is 400
+    Then the rpc answer is an error of the kind "Invalid"
     And the folder "library" equals the snapshot
 
     Examples:
       | body                                                                  |
-      | { "kind": "bookmark" }                                                |
-      | { "kind": "bookmark", "locator": "chapter 2" }                        |
-      | { "kind": "bookmark", "locator": "page=2", "color": "pink" }          |
-      | { "kind": "bookmark", "locator": "page=2", "quote": { "exact": "x" } } |
+      | { "file": "01J9Z3K0000000000000000002~es.pdf", "kind": "bookmark" }                                                |
+      | { "file": "01J9Z3K0000000000000000002~es.pdf", "kind": "bookmark", "locator": "chapter 2" }                        |
+      | { "file": "01J9Z3K0000000000000000002~es.pdf", "kind": "bookmark", "locator": "page=2", "color": "pink" }          |
+      | { "file": "01J9Z3K0000000000000000002~es.pdf", "kind": "bookmark", "locator": "page=2", "quote": { "exact": "x" } } |
 
   Scenario: The label of a bookmark is searchable
-    Given the web server is running on the library "library"
-    And I send "POST /api/v1/files/01J9Z3K0000000000000000002~es.pdf/annotations" with the JSON:
+    Given the rpc server is running on the library "library"
+    And I call rpc "annotations.add" with:
       """
-      { "kind": "bookmark", "locator": "page=2", "note": "zebrastripe" }
+      { "file": "01J9Z3K0000000000000000002~es.pdf", "kind": "bookmark", "locator": "page=2", "note": "zebrastripe" }
       """
     When I run shelf with arguments "search zebrastripe --library library"
     Then the search results are, in any order: "Event Sourcing in Practice"
 
   Scenario: Reindex brings the bookmarks back
-    Given the web server is running on the library "library"
-    And I send "POST /api/v1/files/01J9Z3K0000000000000000002~es.pdf/annotations" with the JSON:
+    Given the rpc server is running on the library "library"
+    And I call rpc "annotations.add" with:
       """
-      { "kind": "bookmark", "locator": "page=2", "note": "Read model" }
+      { "file": "01J9Z3K0000000000000000002~es.pdf", "kind": "bookmark", "locator": "page=2", "note": "Read model" }
       """
     When I run shelf with arguments "reindex --library library"
-    And I request "GET /api/v1/files/01J9Z3K0000000000000000002~es.pdf/annotations"
-    Then the JSON array "" of the response has 1 entries
-    And the JSON field "[0].note" of the response is "Read model"
+    And I call rpc "annotations.list" with:
+      """
+      { "file": "01J9Z3K0000000000000000002~es.pdf" }
+      """
+    Then the rpc result array "" has 1 entries
+    And the rpc result field "[0].note" is "Read model"
 
   # ---- on the command line ----
 

@@ -1,0 +1,10 @@
+{
+  "name": "shelf-web-assets",
+  "private": true,
+  "version": "0.0.0",
+  "description": "The libraries of the reader (foliate-js for EPUB, pdf.js for PDF). Bundled by esbuild (mix assets.build).",
+  "dependencies": {
+    "foliate-js": "1.0.1",
+    "pdfjs-dist": "6.4.299"
+  }
+}

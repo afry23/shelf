@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted: license and maintenance verdicts done; Node.js 26 chosen by the project owner on 2026-10-17 (see Decision) |
+| **Status** | **Superseded by [ADR 0023](0023-web-ui-as-elixir-app.md)** (M25): there is no Svelte/Vite/TypeScript toolchain any more; Node.js only runs `npm ci` for the reader libraries when the image is built. Original status: Accepted: license and maintenance verdicts done; Node.js 26 chosen by the project owner on 2026-10-17 (see Decision) |
 | **Date** | 2026-10-17 (all sources retrieved on this date) |
 | **Scope** | Build-time tools of the Svelte UI (PRD Q1): Node.js, npm, Vite, `@sveltejs/vite-plugin-svelte`, TypeScript, and the npm dependency tree of `experiments/web/Ui` (85 lock entries). Svelte itself is row 22 of [ADR 0001](0001-dependency-licenses-and-maintenance.md) |
 | **Roadmap** | M0 "License and maintenance check" (continuation for the toolchain chosen by PRD Q1 on 2026-10-17); open item of the ADR 0001 note on row 22 |

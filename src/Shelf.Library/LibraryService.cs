@@ -852,15 +852,29 @@ public sealed partial class LibraryService(string root, ShelfSettings settings, 
     /// Without <paramref name="apply"/> the change is only shown. One journal: <c>shelf undo</c> takes it back as a whole.
     /// </summary>
     /// <exception cref="LibraryException">Invalid: no query, a query that cannot be read, nothing to change, or a field or value that is not valid.</exception>
-    public BulkEditResult BulkEdit(string[]? queries, JsonObject? set, string[]? addTags, string[]? removeTags, bool apply)
+    public BulkEditResult BulkEdit(string[]? queries, JsonObject? set, string[]? addTags, string[]? removeTags, bool apply) =>
+        BulkEdit(queries, null, set, addTags, removeTags, apply);
+
+    /// <summary>
+    /// The same for the works with the given <paramref name="ids"/> and, joined by OR, the works that the queries find (F-BLK-3):
+    /// the web app changes the works that a person ticked, not the works that a search happens to find.
+    /// </summary>
+    /// <exception cref="LibraryException">Invalid: neither ids nor queries, an ID that is none or that no work has, or what the other overload refuses.</exception>
+    public BulkEditResult BulkEdit(string[]? queries, string[]? ids, JsonObject? set, string[]? addTags, string[]? removeTags, bool apply)
     {
-        if (queries is null || queries.Length == 0)
+        if ((queries is null || queries.Length == 0) && (ids is null || ids.Length == 0))
         {
-            throw new LibraryException("queries is required: a list of searches, joined by OR");
+            throw new LibraryException("queries is required: a list of searches, joined by OR (or ids: the IDs of the works)");
+        }
+
+        var selectedIds = new List<Ulid>();
+        foreach (var text in ids ?? [])
+        {
+            selectedIds.Add(Ulid.TryParse(text, out var id) ? id : throw new LibraryException($"ids: '{text}' is not the ID of a work"));
         }
 
         var searches = new List<SearchQuery>();
-        foreach (var text in queries)
+        foreach (var text in queries ?? [])
         {
             SearchQuery parsed;
             try
@@ -908,10 +922,10 @@ public sealed partial class LibraryService(string root, ShelfSettings settings, 
         {
             try
             {
-                var ids = LibraryBulkEdit.Select(root, searches);
-                var outcome = ids.Count == 0
+                var found = LibraryBulkEdit.Select(root, selectedIds, searches);
+                var outcome = found.Count == 0
                     ? new BulkEditOutcome(0, [], Applied: false)
-                    : LibraryBulkEdit.Run(root, ids, fields, sidecar => edits.Aggregate(sidecar, (current, edit) => edit(current)), apply, $"edit {ids.Count} works");
+                    : LibraryBulkEdit.Run(root, found, fields, sidecar => edits.Aggregate(sidecar, (current, edit) => edit(current)), apply, $"edit {found.Count} works");
                 return new BulkEditResult(
                     outcome.Applied,
                     outcome.Matched,
