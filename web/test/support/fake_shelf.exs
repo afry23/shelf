@@ -16,7 +16,7 @@
 # `status` has a default (protocol 1).
 
 defmodule Works do
-  @methods ~w(works.get works.patch works.setTags readingList.add readingList.remove works.links works.link works.unlink works.merge works.delete works.addFile works.convert files.delete files.move files.split)
+  @methods ~w(works.get works.patch works.setTags readingList.list readingList.add readingList.remove works.links works.link works.unlink works.merge works.delete works.addFile works.convert files.delete files.move files.split)
 
   def handles?(method, fixtures), do: method in @methods and is_map(fixtures["works"])
 
@@ -29,6 +29,16 @@ defmodule Works do
       works ->
         works
     end
+  end
+
+  def call(id, "readingList.list", _params, fixtures) do
+    items =
+      store(fixtures)
+      |> Map.values()
+      |> Enum.filter(&(&1["readingListAt"] && &1["readStatus"] != "read"))
+      |> Enum.sort_by(&{&1["readingListAt"], &1["title"]})
+
+    ok(id, %{"total" => length(items), "works" => items})
   end
 
   def call(id, "files." <> _ = method, params, fixtures),
@@ -320,8 +330,14 @@ defmodule Works do
       end
     end)
     |> case do
-      {:ok, new} -> update(id, works, new)
-      {:error, message} -> error(id, "Invalid", message)
+      {:ok, %{"readStatus" => "read"} = new} ->
+        update(id, works, Map.put(new, "readingListAt", nil))
+
+      {:ok, new} ->
+        update(id, works, new)
+
+      {:error, message} ->
+        error(id, "Invalid", message)
     end
   end
 

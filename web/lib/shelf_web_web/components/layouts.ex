@@ -40,6 +40,11 @@ defmodule ShelfWebWeb.Layouts do
       <div class="flex-1">
         <a href="/" class="flex w-fit items-center gap-2 text-lg font-semibold">shelf</a>
       </div>
+      <nav aria-label="Main" class="flex gap-4 text-sm">
+        <a href="/library" class="link link-hover">Library</a>
+        <a href="/reading-list" class="link link-hover">Reading list</a>
+        <a href="/tags" class="link link-hover">Tags</a>
+      </nav>
       <form action="/search" method="get" role="search" class="flex-1 px-4">
         <input
           type="search"

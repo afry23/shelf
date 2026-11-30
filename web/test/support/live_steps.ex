@@ -61,6 +61,10 @@ defmodule ShelfWeb.LiveSteps do
     :ok
   end
 
+  defthen ~r/^the heading "(?<title>[^"]+)" is shown$/, %{title: title}, %{view: view} do
+    assert ShelfWeb.LiveHelpers.page(view) |> LazyHTML.query("h1") |> LazyHTML.text() == title
+  end
+
   defthen ~r/^the page shows the text "(?<text>[^"]+)"$/, %{text: text}, %{view: view} do
     assert ShelfWeb.LiveHelpers.text(view) =~ text
   end

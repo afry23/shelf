@@ -4,6 +4,12 @@ defmodule ShelfWeb.Format do
   def plural(1, one, _many), do: "1 #{one}"
   def plural(n, _one, many), do: "#{n} #{many}"
 
+  @doc "The text of an rpc error for a person."
+  def error_text(kind, message) when kind in [:unavailable, :timeout],
+    do: "shelf is not reachable: #{message}"
+
+  def error_text(_kind, message), do: message
+
   def bytes(size) when size < 1024, do: "#{size} B"
 
   def bytes(size), do: scale(size / 1024, ["KB", "MB", "GB"])

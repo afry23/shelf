@@ -72,10 +72,6 @@ defmodule ShelfWeb.WorkFeatureTest do
     :ok
   end
 
-  defthen ~r/^the heading "(?<title>[^"]+)" is shown$/, %{title: title}, %{view: view} do
-    assert page(view) |> LazyHTML.query("h1") |> LazyHTML.text() == title
-  end
-
   defthen ~r/^the cover of the work shows "(?<src>[^"]+)"$/, %{src: src}, %{view: view} do
     assert has_element?(view, ~s(aside img[src="#{src}"]))
   end
