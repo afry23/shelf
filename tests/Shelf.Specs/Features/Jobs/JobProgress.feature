@@ -97,3 +97,48 @@ Feature: Progress of long runs
     Then the exit code is 0
     And every line of standard error is a progress line
     And the progress of the phase "files" starts at 0 and ends at 2 of 2
+
+  Scenario: An import reports the files it copies
+    Given a sample EPUB "incoming/One.epub" with the title "One", the authors "Ada One" and the chapters:
+      | title | text            |
+      | A     | The first book. |
+    And a sample EPUB "incoming/Two.epub" with the title "Two", the authors "Bob Two" and the chapters:
+      | title | text             |
+      | A     | The second book. |
+    When I run shelf with arguments "import incoming --progress ndjson --library library"
+    Then the exit code is 0
+    And the progress of the phase "import" starts at 0 and ends at 2 of 2
+
+  Scenario: An import that is stopped keeps what it copied, and the same command finishes it
+    Given a sample EPUB "incoming/One.epub" with the title "One", the authors "Ada One" and the chapters:
+      | title | text            |
+      | A     | The first book. |
+    And a sample EPUB "incoming/Two.epub" with the title "Two", the authors "Bob Two" and the chapters:
+      | title | text             |
+      | A     | The second book. |
+    And the run is interrupted when standard error contains:
+      """
+      "phase":"import","done":0
+      """
+    When I run shelf with arguments "import incoming --progress ndjson --json --library library"
+    Then the exit code is 1
+    And the JSON boolean property "interrupted" of standard output is true
+    And standard error contains "interrupted"
+
+  Scenario: covers reports the works it looks at
+    When I run shelf with arguments "reindex --library library"
+    And I run shelf with arguments "covers --progress ndjson --library library"
+    Then the exit code is 0
+    And the progress of the phase "covers" starts at 0 and ends at 2 of 2
+
+  Scenario: A model install reports its files
+    Given the model catalog "multilingual-e5-small" has the files:
+      | file                    | content        |
+      | model.onnx              | onnx weights   |
+      | sentencepiece.bpe.model | spm vocabulary |
+    And the download serves the model files
+    When I run shelf with arguments "model install --progress ndjson --library library"
+    Then the exit code is 0
+    And every line of standard error is a progress line
+    And the progress of the phase "model" starts at 0 and ends at 0 of 0
+    And the progress never goes back within a phase

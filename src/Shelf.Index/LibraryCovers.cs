@@ -8,7 +8,7 @@ namespace Shelf.Index;
 /// <param name="Existing">Works that already had a cover, including a <c>cover.*</c> file that was adopted.</param>
 /// <param name="Without">Works that have no cover and no file that gives one.</param>
 /// <param name="Problems">Files that could not give a cover; the work stays without one.</param>
-public sealed record CoverFillResult(int Created, int Existing, int Without, IReadOnlyList<ReindexProblem> Problems);
+public sealed record CoverFillResult(int Created, int Existing, int Without, IReadOnlyList<ReindexProblem> Problems, bool Interrupted = false);
 
 /// <summary>
 /// Makes the cover images of works (F-IMP-5): <c>cover.&lt;ext&gt;</c> in the folder of the work, named in the sidecar. The first
@@ -25,11 +25,17 @@ public static class LibraryCovers
 
     /// <summary>Every work of the library.</summary>
     /// <exception cref="IndexException">There is no usable index.</exception>
-    public static CoverFillResult FillAll(string root)
+    public static CoverFillResult FillAll(string root) => FillAll(root, null, CancellationToken.None);
+
+    /// <summary>
+    /// The same, reporting its progress (<c>covers</c>, works done of all). A cancelled run keeps the covers it made: each one is
+    /// written to its sidecar at once, and the index learns of them before the run ends.
+    /// </summary>
+    public static CoverFillResult FillAll(string root, Action<IndexProgress>? progress, CancellationToken cancellation)
     {
         root = Normalize(root);
         using var connection = IndexDatabase.OpenRead(IndexDatabase.PathFor(root));
-        return Fill(root, Works(connection, "SELECT id, dir_path FROM works ORDER BY dir_path"));
+        return Fill(root, Works(connection, "SELECT id, dir_path FROM works ORDER BY dir_path"), progress, cancellation);
     }
 
     /// <summary>The works that hold one of these files (library-relative paths), as after a scan that has read them.</summary>
@@ -60,7 +66,7 @@ public static class LibraryCovers
             }
         }
 
-        return Fill(root, [.. works.Select(w => (w.Key, w.Value))]);
+        return Fill(root, [.. works.Select(w => (w.Key, w.Value))], null, CancellationToken.None);
     }
 
     /// <summary>The works with these IDs.</summary>
@@ -70,16 +76,26 @@ public static class LibraryCovers
         root = Normalize(root);
         var wanted = ids.Select(i => i.ToString()).ToHashSet(StringComparer.Ordinal);
         using var connection = IndexDatabase.OpenRead(IndexDatabase.PathFor(root));
-        return Fill(root, [.. Works(connection, "SELECT id, dir_path FROM works ORDER BY dir_path").Where(w => wanted.Contains(w.Id))]);
+        return Fill(root, [.. Works(connection, "SELECT id, dir_path FROM works ORDER BY dir_path").Where(w => wanted.Contains(w.Id))], null, CancellationToken.None);
     }
 
-    private static CoverFillResult Fill(string root, List<(string Id, string Directory)> works)
+    private static CoverFillResult Fill(string root, List<(string Id, string Directory)> works, Action<IndexProgress>? progress, CancellationToken cancellation)
     {
+        var interrupted = false;
+        var seen = 0;
+        progress?.Invoke(new IndexProgress("covers", 0, works.Count));
         int created = 0, existing = 0, without = 0;
         var problems = new List<ReindexProblem>();
         var changed = new List<(string Id, string Directory, string Cover, string SidecarPath)>();
         foreach (var (id, directory) in works)
         {
+            if (cancellation.IsCancellationRequested)
+            {
+                interrupted = true;
+                break;
+            }
+
+            progress?.Invoke(new IndexProgress("covers", seen++, works.Count));
             var folder = Path.Combine(root, directory);
             var sidecarPath = Path.Combine(folder, SidecarStore.FileName);
             WorkSidecar sidecar;
@@ -120,7 +136,12 @@ public static class LibraryCovers
         }
 
         UpdateIndex(root, changed);
-        return new CoverFillResult(created, existing, without, problems);
+        if (!interrupted)
+        {
+            progress?.Invoke(new IndexProgress("covers", works.Count, works.Count));
+        }
+
+        return new CoverFillResult(created, existing, without, problems, interrupted);
     }
 
     /// <summary>

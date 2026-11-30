@@ -7,7 +7,7 @@ namespace Shelf.Cli.Commands;
 /// <summary><c>shelf import &lt;path&gt;...</c>: copies files into the library and groups them into works (F-IMP-1).</summary>
 internal static class ImportCommand
 {
-    public static Command Create(Option<bool> json, TextWriter stdout, TextWriter stderr, CliEnvironment environment)
+    public static Command Create(Option<bool> json, Option<string?> progressOption, TextWriter stdout, TextWriter stderr, CliEnvironment environment)
     {
         var paths = new Argument<string[]>("path")
         {
@@ -50,6 +50,7 @@ internal static class ImportCommand
             }
 
             var context = LibraryContext.Open(parseResult.GetValue(library), environment, stderr);
+            var progress = ProgressReporter.From(parseResult, progressOption, stderr);
             var isDryRun = parseResult.GetValue(dryRun);
             var sources = givenPaths.Select(p => Path.GetFullPath(p, environment.WorkingDirectory)).ToList();
 
@@ -75,7 +76,7 @@ internal static class ImportCommand
                     sources.Add(download);
                 }
 
-                result = LibraryImporter.Import(context.Root, sources, new ImportOptions(parseResult.GetValue(move), isDryRun, kind), context.Settings.Grouping);
+                result = LibraryImporter.Import(context.Root, sources, new ImportOptions(parseResult.GetValue(move), isDryRun, kind), context.Settings.Grouping, p => progress.Report(p.Phase, p.Done, p.Total), environment.Cancellation);
                 if (download is not null)
                 {
                     result = ShowRemote(result, download, remote!["rclone:".Length..]);
@@ -120,7 +121,12 @@ internal static class ImportCommand
                 stdout.WriteLine(Summary(counts, result.Ignored, isDryRun));
             }
 
-            return counts.Errors == 0 ? ExitCodes.Success : ExitCodes.Error;
+            if (result.Interrupted)
+            {
+                stderr.WriteLine("interrupted: the files imported so far are kept; run the same command again to continue");
+            }
+
+            return counts.Errors == 0 && !result.Interrupted ? ExitCodes.Success : ExitCodes.Error;
         });
         return command;
     }
@@ -245,6 +251,7 @@ internal static class ImportCommand
         JsonOutput.Property(writer, "reviewEntries", counts.ReviewEntries);
         JsonOutput.Property(writer, "errors", counts.Errors);
         JsonOutput.Property(writer, "ignored", result.Ignored);
+        JsonOutput.Property(writer, "interrupted", result.Interrupted);
         writer.WriteStartArray("files");
         foreach (var item in result.Items)
         {

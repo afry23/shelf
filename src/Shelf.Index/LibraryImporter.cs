@@ -49,7 +49,7 @@ public sealed record ImportItem(
     int ReviewEntries,
     IReadOnlyList<string>? Warnings = null);
 
-public sealed record ImportResult(IReadOnlyList<ImportItem> Items, int Ignored);
+public sealed record ImportResult(IReadOnlyList<ImportItem> Items, int Ignored, bool Interrupted = false);
 
 /// <summary>A source of an import does not exist, or the review queue cannot be used.</summary>
 public sealed class ImportException(string message, Exception? innerException = null) : Exception(message, innerException);
@@ -69,7 +69,15 @@ public static class LibraryImporter
 {
     /// <exception cref="ImportException">A source does not exist, or <c>review.json</c> is damaged.</exception>
     /// <exception cref="IndexException">There is no usable index.</exception>
-    public static ImportResult Import(string root, IReadOnlyList<string> sources, ImportOptions options, GroupingSettings settings)
+    public static ImportResult Import(string root, IReadOnlyList<string> sources, ImportOptions options, GroupingSettings settings) =>
+        Import(root, sources, options, settings, null, CancellationToken.None);
+
+    /// <summary>
+    /// Imports and reports its progress (<c>import</c>, files done of all). A cancelled run stops between two files: what was
+    /// imported stays, the rest is left, and <see cref="ImportResult.Interrupted"/> is set; the same command run again skips what is
+    /// in the library as a duplicate.
+    /// </summary>
+    public static ImportResult Import(string root, IReadOnlyList<string> sources, ImportOptions options, GroupingSettings settings, Action<IndexProgress>? progress, CancellationToken cancellation)
     {
         ArgumentException.ThrowIfNullOrEmpty(root);
         ArgumentNullException.ThrowIfNull(sources);
@@ -102,11 +110,22 @@ public static class LibraryImporter
 
         var run = new Run(root, options, connection, writer, queue, new WorkMatcher(settings, WorkCandidateStore.Load(connection)));
         var items = new List<ImportItem>(refused.Select(f => new ImportItem(f, ImportAction.Error, null, null, null, 0, paper ? $"{f}: not a PDF file" : $"{f}: a Markdown file is no book (use --article)", 0)));
+        var interrupted = false;
         try
         {
+            progress?.Invoke(new IndexProgress("import", 0, files.Count));
             FileAnalyzer.ForEach(
                 [.. files.Select(f => (f, (string?)null))],
-                (index, analysis) => items.Add(run.Apply(files[index], analysis)));
+                (index, analysis) =>
+                {
+                    items.Add(run.Apply(files[index], analysis));
+                    progress?.Invoke(new IndexProgress("import", index + 1, files.Count));
+                },
+                cancellation);
+        }
+        catch (OperationCanceledException)
+        {
+            interrupted = true;
         }
         finally
         {
@@ -125,7 +144,7 @@ public static class LibraryImporter
             IndexDatabase.Checkpoint(connection);
         }
 
-        return new ImportResult(items, ignored);
+        return new ImportResult(items, ignored, interrupted);
     }
 
     private static bool IsPdf(string path) => string.Equals(Path.GetExtension(path), ".pdf", StringComparison.OrdinalIgnoreCase);

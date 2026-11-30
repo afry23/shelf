@@ -6,14 +6,14 @@ namespace Shelf.Cli.Commands;
 /// <summary><c>shelf model install [folder]</c> (F-SEM-1, PRD 9.2): puts the embedding model into <c>.shelf/models/</c>.</summary>
 internal static class ModelCommand
 {
-    public static Command Create(Option<bool> json, TextWriter stdout, TextWriter stderr, CliEnvironment environment)
+    public static Command Create(Option<bool> json, Option<string?> progressOption, TextWriter stdout, TextWriter stderr, CliEnvironment environment)
     {
         var command = new Command("model", "Work with the embedding model");
-        command.Subcommands.Add(Install(json, stdout, stderr, environment));
+        command.Subcommands.Add(Install(json, progressOption, stdout, stderr, environment));
         return command;
     }
 
-    private static Command Install(Option<bool> json, TextWriter stdout, TextWriter stderr, CliEnvironment environment)
+    private static Command Install(Option<bool> json, Option<string?> progressOption, TextWriter stdout, TextWriter stderr, CliEnvironment environment)
     {
         var folder = new Argument<string?>("folder")
         {
@@ -31,11 +31,18 @@ internal static class ModelCommand
             var model = environment.ModelCatalog.Find(name)
                 ?? throw new ModelInstallException(
                     $"unknown model '{name}'; known models: {string.Join(", ", environment.ModelCatalog.Models.Select(m => m.Name))}");
-            void Log(string message) => stderr.WriteLine(message);
+            var reporter = ProgressReporter.From(parseResult, progressOption, stderr);
+            void Log(string message)
+            {
+                if (!reporter.Enabled)
+                {
+                    stderr.WriteLine(message);
+                }
+            }
 
             var source = parseResult.GetValue(folder);
             var result = source is null
-                ? ModelInstaller.Download(model, context.Root, environment.ModelDownloader, Log)
+                ? ModelInstaller.Download(model, context.Root, environment.ModelDownloader, Log, p => reporter.Report(p.Phase, p.Done, p.Total), environment.Cancellation)
                 : ModelInstaller.InstallFromFolder(model, context.Root, Path.GetFullPath(source, environment.WorkingDirectory), Log);
 
             var status = result.Status switch
