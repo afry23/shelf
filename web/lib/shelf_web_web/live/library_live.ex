@@ -37,8 +37,12 @@ defmodule ShelfWebWeb.LibraryLive do
        bulk_error: nil,
        notice: nil,
        saved: [],
-       saved_error: nil
-     )}
+       saved_error: nil,
+       dialog: nil,
+       dialog_error: nil,
+       new_work: %{}
+     )
+     |> allow_upload(:file, accept: :any, max_entries: 1, max_file_size: 2_000_000_000)}
   end
 
   @impl true
@@ -196,6 +200,58 @@ defmodule ShelfWebWeb.LibraryLive do
 
   def handle_event("bulk_apply", _params, socket), do: {:noreply, socket}
 
+  # -- new works: a file from the person's computer, or a paper from the internet
+
+  def handle_event("dialog", %{"name" => name}, socket) when name in ["new", "paper"],
+    do: {:noreply, assign(socket, dialog: name, dialog_error: nil, new_work: %{})}
+
+  def handle_event("dialog_close", _params, socket) do
+    for entry <- socket.assigns.uploads.file.entries,
+        do: cancel_upload(socket, :file, entry.ref)
+
+    {:noreply, assign(socket, dialog: nil, dialog_error: nil, new_work: %{})}
+  end
+
+  def handle_event("new_change", params, socket),
+    do: {:noreply, assign(socket, new_work: Map.take(params, ~w(title author year kind)))}
+
+  def handle_event("new_create", params, socket) do
+    values = Map.take(params, ~w(title author year kind))
+    socket = assign(socket, new_work: values)
+
+    results =
+      consume_uploaded_entries(socket, :file, fn %{path: path}, entry ->
+        {:ok, create_work(path, entry.client_name, values)}
+      end)
+
+    case results do
+      [] ->
+        {:noreply, assign(socket, dialog_error: "Choose a file first.")}
+
+      [{:ok, %{"work" => id}}] ->
+        {:noreply, push_navigate(socket, to: "/works/" <> id)}
+
+      [{:error, message}] ->
+        {:noreply, assign(socket, dialog_error: message)}
+    end
+  end
+
+  def handle_event("paper_fetch", %{"paper" => paper}, socket) do
+    paper = String.trim(paper)
+
+    if paper == "" do
+      {:noreply, assign(socket, dialog_error: "Enter a DOI or an arXiv ID first.")}
+    else
+      case Rpc.call("works.fetch", %{"paper" => paper}, timeout: 120_000) do
+        {:ok, %{"work" => id}} ->
+          {:noreply, push_navigate(socket, to: "/works/" <> id)}
+
+        {:error, {kind, message}} ->
+          {:noreply, assign(socket, dialog_error: error_text(kind, message))}
+      end
+    end
+  end
+
   # -- saved searches
 
   def handle_event("save_search", %{"name" => name}, socket) do
@@ -278,6 +334,29 @@ defmodule ShelfWebWeb.LibraryLive do
     }
 
     {:noreply, socket |> assign(stored: stored) |> load()}
+  end
+
+  defp create_work(path, client_name, values) do
+    ShelfWeb.Upload.with_copy(path, client_name, fn copy ->
+      args =
+        %{"path" => copy}
+        |> put_text("title", values["title"])
+        |> put_text("kind", values["kind"])
+        |> put_text("year", values["year"])
+        |> put_unless_empty("authors", tag_list(values["author"]) |> Enum.take(1))
+
+      case Rpc.call("works.create", args, timeout: 300_000) do
+        {:ok, out} -> {:ok, out}
+        {:error, {kind, message}} -> {:error, error_text(kind, message)}
+      end
+    end)
+  end
+
+  defp put_text(map, key, value) do
+    case String.trim(value || "") do
+      "" -> map
+      text -> Map.put(map, key, if(key == "year", do: int(text, text), else: text))
+    end
   end
 
   # The change that the form describes, for the ticked works; the empty fields change nothing.
@@ -425,6 +504,24 @@ defmodule ShelfWebWeb.LibraryLive do
           </div>
           <button
             type="button"
+            class="btn btn-sm"
+            phx-click="dialog"
+            phx-value-name="new"
+            aria-label="New work"
+          >
+            New work
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            phx-click="dialog"
+            phx-value-name="paper"
+            aria-label="Add paper"
+          >
+            Add paper
+          </button>
+          <button
+            type="button"
             class={["btn btn-sm", @select_mode && "btn-active"]}
             phx-click="select_mode"
             aria-label="Select books"
@@ -459,6 +556,126 @@ defmodule ShelfWebWeb.LibraryLive do
             Edit selection
           </button>
         </div>
+
+        <section
+          :if={@dialog == "new"}
+          aria-label="New work"
+          class="space-y-3 rounded border border-base-300 p-4"
+        >
+          <h2 class="text-lg font-semibold">New work</h2>
+          <form
+            id="new-work"
+            phx-change="new_change"
+            phx-submit="new_create"
+            class="grid gap-3 sm:grid-cols-2"
+          >
+            <p class="text-sm opacity-70 sm:col-span-2">
+              Makes a work of one file without grouping it into a work it matches. What you leave empty is read from the file.
+            </p>
+            <div class="sm:col-span-2">
+              <.live_file_input upload={@uploads.file} aria-label="File of the new work" />
+              <p :for={entry <- @uploads.file.entries} class="text-sm">{entry.client_name}</p>
+            </div>
+            <label class="grid gap-1 sm:col-span-2">
+              Type
+              <select name="kind" aria-label="Type" class="select select-bordered select-sm">
+                <option
+                  :for={
+                    {v, l} <- [
+                      {"", "Let the file decide"},
+                      {"book", "Book"},
+                      {"paper", "Paper"},
+                      {"article", "Article (Markdown file)"}
+                    ]
+                  }
+                  value={v}
+                  selected={@new_work["kind"] == v}
+                >
+                  {l}
+                </option>
+              </select>
+            </label>
+            <label class="grid gap-1 sm:col-span-2">
+              Title
+              <input
+                type="text"
+                name="title"
+                value={@new_work["title"]}
+                placeholder="From the file"
+                class="input input-bordered input-sm"
+              />
+            </label>
+            <label class="grid gap-1">
+              Author
+              <input
+                type="text"
+                name="author"
+                value={@new_work["author"]}
+                placeholder="From the file"
+                class="input input-bordered input-sm"
+              />
+            </label>
+            <label class="grid gap-1">
+              Year
+              <input
+                type="text"
+                name="year"
+                value={@new_work["year"]}
+                placeholder="From the file"
+                class="input input-bordered input-sm"
+              />
+            </label>
+            <p :if={@dialog_error} role="alert" class="alert alert-error sm:col-span-2">
+              {@dialog_error}
+            </p>
+            <div class="flex gap-2 sm:col-span-2">
+              <button type="submit" class="btn btn-sm btn-primary">Create work</button>
+              <button
+                type="button"
+                class="btn btn-sm"
+                phx-click="dialog_close"
+                aria-label="Cancel new work"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section
+          :if={@dialog == "paper"}
+          aria-label="Add paper"
+          class="space-y-3 rounded border border-base-300 p-4"
+        >
+          <h2 class="text-lg font-semibold">Add paper</h2>
+          <form id="add-paper" phx-submit="paper_fetch" class="grid gap-3">
+            <p class="text-sm opacity-70">
+              Loads the details and the open-access PDF of a paper from the internet, now and only now.
+            </p>
+            <label class="grid gap-1">
+              DOI or arXiv ID
+              <input
+                type="text"
+                name="paper"
+                placeholder="e.g. 1706.03762"
+                aria-label="DOI or arXiv ID"
+                class="input input-bordered input-sm"
+              />
+            </label>
+            <p :if={@dialog_error} role="alert" class="alert alert-error">{@dialog_error}</p>
+            <div class="flex gap-2">
+              <button type="submit" class="btn btn-sm btn-primary">Fetch paper</button>
+              <button
+                type="button"
+                class="btn btn-sm"
+                phx-click="dialog_close"
+                aria-label="Cancel adding a paper"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </section>
 
         <.bulk_panel :if={@bulk} bulk={@bulk} count={MapSet.size(@selected)} error={@bulk_error} />
 

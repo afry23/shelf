@@ -16,7 +16,7 @@
 # `status` has a default (protocol 1).
 
 defmodule Works do
-  @methods ~w(works.get works.patch works.setTags readingList.list readingList.add readingList.remove works.links works.link works.unlink works.merge works.delete works.addFile works.convert files.delete files.move files.split)
+  @methods ~w(works.create works.get works.patch works.setTags readingList.list readingList.add readingList.remove works.links works.link works.unlink works.merge works.delete works.addFile works.convert files.delete files.move files.split)
 
   def handles?(method, fixtures), do: method in @methods and is_map(fixtures["works"])
 
@@ -28,6 +28,23 @@ defmodule Works do
 
       works ->
         works
+    end
+  end
+
+  def call(id, "works.create", %{"path" => path} = params, fixtures) do
+    works = store(fixtures)
+
+    year = params["year"]
+
+    cond do
+      not File.exists?(path) ->
+        error(id, "Invalid", "the file #{path} does not exist")
+
+      year != nil and not is_integer(year) ->
+        error(id, "Invalid", "year '#{year}' is not a number")
+
+      true ->
+        create_work(id, path, params, works)
     end
   end
 
@@ -55,6 +72,38 @@ defmodule Works do
       work ->
         run(id, method, work, params, works)
     end
+  end
+
+  defp create_work(id, path, params, works) do
+    name = Path.basename(path)
+    wid = "NEW-" <> name
+
+    new = %{
+      "id" => wid,
+      "title" => params["title"] || name,
+      "authors" => params["authors"] || [],
+      "year" => params["year"],
+      "kind" => params["kind"],
+      "tags" => [],
+      "readStatus" => "unread",
+      "hasCover" => false,
+      "toc" => [],
+      "files" => [
+        %{
+          "id" => wid <> "~" <> name,
+          "name" => name,
+          "format" => String.trim_leading(Path.extname(name), "."),
+          "sizeBytes" => File.stat!(path).size,
+          "pages" => nil,
+          "progress" => nil,
+          "role" => "book"
+        }
+      ],
+      "readFile" => wid <> "~" <> name
+    }
+
+    Process.put(:works, Map.put(works, wid, new))
+    ok(id, %{"work" => wid, "file" => name, "folder" => "Books/" <> name})
   end
 
   # -- files (the ID of a file is "<work>~<name>")

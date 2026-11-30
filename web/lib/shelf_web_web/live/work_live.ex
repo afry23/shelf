@@ -23,8 +23,6 @@ defmodule ShelfWebWeb.WorkLive do
     {"isbn", "ISBN", false}
   ]
 
-  @book_extensions ~w(.epub .pdf .mobi .azw3 .cbz .txt .md)
-
   @impl true
   def mount(_params, _session, socket) do
     {:ok,
@@ -503,21 +501,8 @@ defmodule ShelfWebWeb.WorkLive do
     end
   end
 
-  # The upload is a temp file of the web server; shelf gets its path and copies it. The file keeps its own name,
-  # because shelf takes the format from it. The copy is deleted afterwards.
   defp add_file(id, path, client_name, add) do
-    dir = Path.join(System.tmp_dir!(), "shelf_web_upload_#{System.unique_integer([:positive])}")
-    File.mkdir_p!(dir)
-    copy = Path.join(dir, Path.basename(client_name))
-
-    try do
-      if String.downcase(Path.extname(client_name)) not in @book_extensions,
-        do:
-          throw(
-            {:refused, "#{client_name} is not a book file (#{Enum.join(@book_extensions, ", ")})"}
-          )
-
-      File.cp!(path, copy)
+    ShelfWeb.Upload.with_copy(path, client_name, fn copy ->
       replace = blank_to_nil(add["replace"])
 
       args = %{
@@ -535,11 +520,7 @@ defmodule ShelfWebWeb.WorkLive do
         {:ok, out} -> {:ok, out}
         {:error, {_, message}} -> {:error, message}
       end
-    catch
-      {:refused, message} -> {:error, message}
-    after
-      File.rm_rf(dir)
-    end
+    end)
   end
 
   defp added_text(%{"replaced" => nil, "file" => file}), do: "Added #{file}."
