@@ -230,6 +230,46 @@ Feature: Changing the library over rpc
       """
     Then the rpc result field "language" is "de"
 
+  Scenario: works.bulkEdit changes the works with the given IDs, and undo takes it back
+    When I call rpc "works.bulkEdit" with:
+      """
+      { "ids": ["01J9Z3K0000000000000000001", "01J9Z3K0000000000000000003"], "set": { "language": "fr" }, "apply": true }
+      """
+    Then the rpc result field "applied" is true
+    And the rpc result field "matched" is 2
+    And the rpc result field "changed" is 2
+    And the file "library/Ibryam/Kubernetes Patterns/book.json" contains "fr"
+    When I call rpc "undo"
+    And I call rpc "works.get" with:
+      """
+      { "id": "01J9Z3K0000000000000000003" }
+      """
+    Then the rpc result field "language" is "de"
+
+  Scenario: works.bulkEdit without apply only shows the change
+    When I call rpc "works.bulkEdit" with:
+      """
+      { "ids": ["01J9Z3K0000000000000000001"], "addTags": ["topic/new"] }
+      """
+    Then the rpc result field "applied" is false
+    And the rpc result field "changed" is 1
+    And the rpc result field "works[0].changes[0].field" is "tags"
+
+  Scenario Outline: works.bulkEdit refuses what the CLI refuses
+    When I call rpc "works.bulkEdit" with:
+      """
+      <params>
+      """
+    Then the rpc answer is an error of the kind "<kind>"
+
+    Examples:
+      | params                                                                     | kind     |
+      | { "set": { "language": "en" } }                                            | Invalid  |
+      | { "ids": [], "set": { "language": "en" } }                                 | Invalid  |
+      | { "ids": ["x"], "set": { "language": "en" } }                              | Invalid  |
+      | { "ids": ["01J9Z3K0000000000000000001"], "set": { "title": "Same" } }      | Invalid  |
+      | { "ids": ["01J9Z3K0000000000000009999"], "set": { "language": "en" } }     | Invalid  |
+
   Scenario: One write at a time, in the order of the requests
     When I call rpc "works.patch" with:
       """

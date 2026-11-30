@@ -69,6 +69,7 @@ internal sealed class RpcMethods
             To(
                 s.BulkEdit(
                     p.TextArray("queries"),
+                    p.TextArray("ids"),
                     p.Object("set"),
                     p.TextArray("addTags"),
                     p.TextArray("removeTags"),

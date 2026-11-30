@@ -154,8 +154,8 @@ Feature: Changing the metadata of many works at once
       | --query 'publisher:Reilly' --apply                                  | 2    | nothing to change        |
       | --query 'publisher:Reilly' --year abc --apply                       | 2    | not a year               |
       | --query '' --language en --apply                                    | 2    | nothing to search for    |
-      | 01J9Z3K0000000000000000001 --query 'publisher:Reilly' --language en | 2    | either a work or --query |
-      | --language en                                                       | 2    | a work or --query        |
+      | 01J9Z3K0000000000000000001 --query 'publisher:Reilly' --language en | 2    | either a work or --id/--query|
+      | --language en                                                       | 2    | a work, --id or --query       |
       | --query '@nothing' --language en --apply                            | 2    | no saved search          |
 
   Scenario: A query that finds no work changes nothing

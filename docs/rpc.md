@@ -60,7 +60,7 @@ The calls go into `LibraryService`, so a rule of the CLI is a rule of rpc. Resul
 | `works.get` | `id` | the work with files, tags and table of contents |
 | `works.patch` | `id`, `patch` (a merge patch) | the work |
 | `works.setTags` | `id`, `tags` | `id`, `tags`, `added`, `removed` |
-| `works.bulkEdit` | `queries`, `set`, `addTags`, `removeTags`, `apply` | `applied`, `matched`, `changed`, `works` |
+| `works.bulkEdit` | `ids` and/or `queries`, `set`, `addTags`, `removeTags`, `apply` | `applied`, `matched`, `changed`, `works` |
 | `works.create` | `path`, `title`, `authors`, `year`, `kind` | `work`, `file`, `folder` |
 | `works.addFile` | `id`, `path`, `replace`, `carryNotes`, `role` | `work`, `file`, `replaced` |
 | `works.fetch` | `paper` (DOI or arXiv ID) | the work that was made |
