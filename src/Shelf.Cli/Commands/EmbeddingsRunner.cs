@@ -9,7 +9,7 @@ internal static class EmbeddingsRunner
 {
     private static readonly TimeSpan ProgressInterval = TimeSpan.FromSeconds(1);
 
-    public static int Run(LibraryContext context, bool json, TextWriter stdout, TextWriter stderr, CliEnvironment environment)
+    public static int Run(LibraryContext context, bool json, TextWriter stdout, TextWriter stderr, CliEnvironment environment, ProgressReporter? reporter = null)
     {
         var name = context.Settings.Semantic.Model;
         var model = environment.ModelCatalog.Find(name)
@@ -46,7 +46,11 @@ internal static class EmbeddingsRunner
                 store,
                 progress =>
                 {
-                    if (progress.Done == progress.Total || clock.Elapsed - lastPrinted >= ProgressInterval)
+                    if (reporter is { Enabled: true })
+                    {
+                        reporter.Report(progress.Phase, progress.Done, progress.Total);
+                    }
+                    else if (progress.Done == progress.Total || clock.Elapsed - lastPrinted >= ProgressInterval)
                     {
                         lastPrinted = clock.Elapsed;
                         stderr.WriteLine($"embedding {progress.Phase} {progress.Done}/{progress.Total}");

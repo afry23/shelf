@@ -7,7 +7,11 @@ namespace Shelf.Index;
 /// <summary>Something in the library that reindex could not use; the rest is still indexed.</summary>
 public sealed record ReindexProblem(string Path, string Message);
 
-public sealed record ReindexResult(int Works, int Files, IReadOnlyList<ReindexProblem> Problems);
+/// <summary>How far a long run is: the <paramref name="Phase"/> (<c>discover</c>, <c>index</c>, <c>scan</c>), the steps done and the steps in all.</summary>
+public sealed record IndexProgress(string Phase, int Done, int Total);
+
+/// <param name="Interrupted">The run was stopped. Before the new index was complete the old one is kept; after it, only the reading of the files is unfinished (run scan).</param>
+public sealed record ReindexResult(int Works, int Files, IReadOnlyList<ReindexProblem> Problems, bool Interrupted = false);
 
 /// <summary>
 /// Rebuilds the metadata part of the index from the file system and the <c>book.json</c> sidecars (F-LIB-6).
@@ -40,23 +44,47 @@ public static class LibraryReindexer
     /// (their passages get new ids); an index with sqlite-vec tables that cannot be opened without it is replaced.
     /// </param>
     /// <exception cref="IndexException">The index cannot be written.</exception>
-    public static ReindexResult Rebuild(string root, bool includeContent = true, IVectorExtension? vectorExtension = null)
+    public static ReindexResult Rebuild(string root, bool includeContent = true, IVectorExtension? vectorExtension = null) =>
+        Rebuild(root, includeContent, vectorExtension, null, CancellationToken.None);
+
+    /// <summary>
+    /// Rebuilds the index and reports its progress; when <paramref name="cancellation"/> is cancelled before the new index is complete,
+    /// the transaction is rolled back (the old index stays) and the result says <see cref="ReindexResult.Interrupted"/>.
+    /// </summary>
+    public static ReindexResult Rebuild(string root, bool includeContent, IVectorExtension? vectorExtension, Action<IndexProgress>? progress, CancellationToken cancellation)
     {
         ArgumentException.ThrowIfNullOrEmpty(root);
         root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
 
         var problems = new List<ReindexProblem>();
-        var works = Discover(root, problems);
+        List<IndexedWork> works;
+        try
+        {
+            works = Discover(root, problems, progress, cancellation);
+        }
+        catch (OperationCanceledException)
+        {
+            return new ReindexResult(0, 0, problems, Interrupted: true);
+        }
+
         var review = LoadReview(root, problems);
 
         using var connection = OpenIndex(IndexDatabase.PathFor(root), vectorExtension ?? SqliteVecExtension.Default);
         int fileCount = 0;
+        var done = 0;
+        progress?.Invoke(new IndexProgress("index", 0, works.Count));
         using (var writer = new IndexWriter(connection))
         using (var transaction = writer.BeginTransaction())
         {
             Reset(connection);
             foreach (var work in works)
             {
+                if (cancellation.IsCancellationRequested)
+                {
+                    // Leaving the block without Commit rolls everything back: the old index stays as it was.
+                    return new ReindexResult(0, 0, problems, Interrupted: true);
+                }
+
                 writer.InsertWork(work.Sidecar, work.DirPath, work.SidecarModified);
                 foreach (var file in work.Files)
                 {
@@ -66,19 +94,22 @@ public static class LibraryReindexer
 
                 writer.ReplaceAnnotations(work.Sidecar.Id.ToString(), LibraryAnnotations.ReadForMirror(root, work.DirPath, problems));
                 writer.ReplaceReferences(work.Sidecar.Id.ToString(), LibraryReferences.ReadForMirror(root, work.DirPath, problems));
+                progress?.Invoke(new IndexProgress("index", ++done, works.Count));
             }
 
             writer.ReplaceReviewMirror(review);
             transaction.Commit();
         }
 
+        var interrupted = false;
         if (includeContent)
         {
-            LibraryScanner.Run(connection, root, problems, reconcileWorks: false);
+            var scan = LibraryScanner.Run(connection, root, problems, reconcileWorks: false, progress, cancellation);
+            interrupted = scan.Interrupted;
         }
 
         IndexDatabase.Checkpoint(connection);
-        return new ReindexResult(works.Count, fileCount, problems);
+        return new ReindexResult(works.Count, fileCount, problems, interrupted);
     }
 
     private static ReviewQueue LoadReview(string root, List<ReindexProblem> problems)
@@ -95,13 +126,17 @@ public static class LibraryReindexer
         }
     }
 
-    private static List<IndexedWork> Discover(string root, List<ReindexProblem> problems)
+    private static List<IndexedWork> Discover(string root, List<ReindexProblem> problems, Action<IndexProgress>? progress, CancellationToken cancellation)
     {
         var sidecarPaths = Directory.EnumerateFiles(root, SidecarStore.FileName, Recursive).Order(StringComparer.Ordinal).ToList();
         var works = new List<IndexedWork>();
         var ids = new Dictionary<Ulid, string>();
+        var read = 0;
+        progress?.Invoke(new IndexProgress("discover", 0, sidecarPaths.Count));
         foreach (var sidecarPath in sidecarPaths)
         {
+            cancellation.ThrowIfCancellationRequested();
+            progress?.Invoke(new IndexProgress("discover", read++, sidecarPaths.Count));
             WorkSidecar sidecar;
             try
             {
@@ -140,6 +175,7 @@ public static class LibraryReindexer
             }
         }
 
+        progress?.Invoke(new IndexProgress("discover", sidecarPaths.Count, sidecarPaths.Count));
         return works;
     }
 

@@ -77,11 +77,11 @@ Feature: Shell completion
       | shelf tag a         | add                                                                 |
       | shelf se            | search searches semantic serve                                            |
       | shelf serve --b     | --bind                                                              |
-      | shelf serve --      | --bind --help --json --library --port --token                       |
+      | shelf serve --      | --bind --help --json --library --port --progress --token                    |
       | shelf mcp --h       | --help --http                                                       |
       | shelf tag add --li  | --library                                                           |
       | shelf --j           | --json                                                              |
-      | shelf nope --       | --help --json --version                                             |
+      | shelf nope --       | --help --json --progress --version                                         |
 
   Scenario: In bash a command offers its subcommands after a space
     Given I run shelf with arguments "completion bash"

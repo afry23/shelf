@@ -48,6 +48,8 @@ public static class ShelfApp
         var json = GlobalOptions.CreateJson();
         var root = new Command(AppName, "Manage your e-book library");
         root.Options.Add(json);
+        var progress = GlobalOptions.CreateProgress();
+        root.Options.Add(progress);
         root.Options.Add(new HelpOption());
         root.Options.Add(new Option<bool>("--version")
         {
@@ -56,9 +58,9 @@ public static class ShelfApp
         });
 
         root.Subcommands.Add(InitCommand.Create(json, stdout, stderr, environment));
-        root.Subcommands.Add(ReindexCommand.Create(json, stdout, stderr, environment));
+        root.Subcommands.Add(ReindexCommand.Create(json, progress, stdout, stderr, environment));
         root.Subcommands.Add(ImportCommand.Create(json, stdout, stderr, environment));
-        root.Subcommands.Add(ScanCommand.Create(json, stdout, stderr, environment));
+        root.Subcommands.Add(ScanCommand.Create(json, progress, stdout, stderr, environment));
         root.Subcommands.Add(SearchCommand.Create(json, stdout, stderr, environment));
         root.Subcommands.Add(ShowCommand.Create(json, stdout, stderr, environment));
         root.Subcommands.Add(EditCommand.Create(json, stdout, stderr, environment));

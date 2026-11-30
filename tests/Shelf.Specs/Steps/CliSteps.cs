@@ -13,13 +13,34 @@ public sealed class CliSteps(ScenarioEnvironment environment, ConfigSteps worksp
 {
     private readonly StringWriter _stdout = new();
     private readonly Dictionary<string, string> _notedOutputs = [];
-    private readonly StringWriter _stderr = new();
+    private readonly TriggerWriter _stderr = new(environment);
     private bool _stdoutIsTerminal;
     private string _standardInput = string.Empty;
     private int _exitCode = -1;
     private LogLevel? _logLevel;
     private string? _folder;
     private readonly RecordingFileOpener _opener = new();
+
+    /// <summary>What the last run wrote to standard error.</summary>
+    public string StandardError => _stderr.ToString();
+
+    /// <summary>The run is interrupted (as by Ctrl-C or SIGTERM) when a line of standard error contains this text.</summary>
+    public void InterruptWhenStandardErrorContains(string text) => _stderr.Trigger = text;
+
+    private sealed class TriggerWriter(ScenarioEnvironment environment) : StringWriter
+    {
+        public string? Trigger { get; set; }
+
+        public override void WriteLine(string? value)
+        {
+            base.WriteLine(value);
+            if (Trigger is not null && value is not null && value.Contains(Trigger, StringComparison.Ordinal))
+            {
+                Trigger = null;
+                environment.Interrupt.Cancel();
+            }
+        }
+    }
 
     [Given("the environment variable {string} is set to {string}")]
     public void GivenTheEnvironmentVariableIsSetTo(string name, string value) => environment.Variables[name] = value;
@@ -227,6 +248,13 @@ public sealed class CliSteps(ScenarioEnvironment environment, ConfigSteps worksp
     {
         using var document = JsonDocument.Parse(_stdout.ToString());
         Assert.Equal(expected, document.RootElement.GetProperty(property).GetInt32());
+    }
+
+    [Then("the JSON boolean property {string} of standard output is {word}")]
+    public void ThenTheJsonBooleanPropertyOfStandardOutputIs(string property, string expected)
+    {
+        using var document = JsonDocument.Parse(_stdout.ToString());
+        Assert.Equal(bool.Parse(expected), document.RootElement.GetProperty(property).GetBoolean());
     }
 
     [Then("the JSON string property {string} of standard output matches {string}")]
