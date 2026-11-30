@@ -71,13 +71,6 @@ jobs:
         with:
           path: ${{ runner.temp }}/e5
           key: e5-small-614241f6
-      - name: Cache the browser of the UI tests
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cache/ms-playwright
-            ~/Library/Caches/ms-playwright
-          key: playwright-${{ matrix.rid }}-1.63.0
       - name: Fetch the embedding model (pinned checksum)
         run: tools/fetch-e5-model.sh "$RUNNER_TEMP/e5"
       - run: dotnet --info
@@ -171,9 +164,82 @@ jobs:
           SHELF_E5_DIR: ${{ runner.temp }}/e5
         run: bash tests/e2e/native.sh "$RUNNER_TEMP/aot/shelf" "$RUNNER_TEMP/e2e"
 
+  web:
+    name: web app (Elixir)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      # The scenarios tagged @real_shelf run against a real shelf: a framework-dependent build is enough (and quick).
+      - name: Fetch sqlite-vec (pinned checksum)
+        working-directory: .
+        run: tools/fetch-sqlite-vec.sh linux-x64
+      - name: Build shelf
+        working-directory: .
+        run: >
+          dotnet publish src/Shelf.Cli/Shelf.Cli.csproj
+          -c Release -r linux-x64 --self-contained false
+          -o "$RUNNER_TEMP/shelf"
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: '1.20.4'
+          otp-version: '29'
+      - name: Cache deps and build
+        uses: actions/cache@v4
+        with:
+          path: |
+            web/deps
+            web/_build
+          key: mix-${{ runner.os }}-${{ hashFiles('web/mix.lock') }}
+          restore-keys: mix-${{ runner.os }}-
+      - run: mix deps.get
+      - run: mix format --check-formatted
+      - run: mix compile --warnings-as-errors
+      - name: Test (the Cabbage features, with the real shelf for @real_shelf)
+        env:
+          SHELF_BINARY: ${{ runner.temp }}/shelf/shelf
+        run: mix test
+
+  docker:
+    name: image (build and boot)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image
+        run: docker build -t shelf:ci .
+      - name: Boot it and ask /healthz
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/library" && sudo chown 10001 "$RUNNER_TEMP/library"
+          docker run --rm --entrypoint /app/shelf -v "$RUNNER_TEMP/library:/library" shelf:ci init /library
+          docker run -d --name shelf -p 127.0.0.1:4000:4000 \
+            -e SHELF_WEB_TOKEN=ci-token -e SECRET_KEY_BASE="$(openssl rand -base64 48)" \
+            -v "$RUNNER_TEMP/library:/library" shelf:ci
+          for _ in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:4000/healthz > /dev/null 2>&1 && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4000/healthz
+          code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4000/library)"
+          [ "$code" = 302 ] || { echo "::error::expected a redirect to the login form, got $code"; exit 1; }
+          code="$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:4000/library?token=ci-token')"
+          [ "$code" = 302 ] || { echo "::error::expected a redirect after the token, got $code"; exit 1; }
+          curl -fsS -c "$RUNNER_TEMP/jar" 'http://127.0.0.1:4000/library?token=ci-token' -o /dev/null -L
+          curl -fsS -b "$RUNNER_TEMP/jar" http://127.0.0.1:4000/library | grep -q 'Your library is empty'
+      - name: Logs of the container
+        if: failure()
+        run: docker logs shelf || true
+
   ci:
     name: ci
-    needs: [test, aot]
+    needs: [test, aot, web, docker]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -181,10 +247,14 @@ jobs:
         env:
           TEST_RESULT: ${{ needs.test.result }}
           AOT_RESULT: ${{ needs.aot.result }}
+          WEB_RESULT: ${{ needs.web.result }}
+          DOCKER_RESULT: ${{ needs.docker.result }}
         run: |
           echo "test: $TEST_RESULT"
           echo "aot: $AOT_RESULT"
-          if [ "$TEST_RESULT" != "success" ] || [ "$AOT_RESULT" != "success" ]; then
-            echo "::error::test or aot jobs did not succeed"
+          echo "web: $WEB_RESULT"
+          echo "docker: $DOCKER_RESULT"
+          if [ "$TEST_RESULT" != "success" ] || [ "$AOT_RESULT" != "success" ] || [ "$WEB_RESULT" != "success" ] || [ "$DOCKER_RESULT" != "success" ]; then
+            echo "::error::a job did not succeed"
             exit 1
           fi

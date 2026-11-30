@@ -1,22 +1,26 @@
 # SHELF_VERSION=$(git describe --tags) docker compose up -d --build
 # Einmalig die Library anlegen:
 #   docker compose run --rm --entrypoint /app/shelf shelf init /library
-# Token in .env setzen: SHELF_TOKEN=...
+# In .env setzen: SHELF_WEB_TOKEN=... und SECRET_KEY_BASE=... (z. B. openssl rand -base64 48)
 
 services:
   shelf:
     build:
       context: .
       args:
-        # Wird in der Web-UI als Version angezeigt; leer = Standardversion 1.0.0.
+        # Version von shelf; leer = Standardversion.
         VERSION: ${SHELF_VERSION:-}
     image: shelf:latest
     restart: unless-stopped
     ports:
-      # Nur lokal erreichbar; für Zugriff aus dem Netz "8080:8080" nehmen.
-      - "127.0.0.1:${SHELF_PORT:-8080}:8080"
+      # Nur lokal erreichbar; für Zugriff aus dem Netz "4000:4000" nehmen.
+      - "127.0.0.1:${SHELF_PORT:-4000}:4000"
     environment:
-      SHELF_TOKEN: ${SHELF_TOKEN:?SHELF_TOKEN in .env setzen}
+      SHELF_WEB_TOKEN: ${SHELF_WEB_TOKEN:?SHELF_WEB_TOKEN in .env setzen}
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:?SECRET_KEY_BASE in .env setzen}
     volumes:
       # Bücher, index.db und Modelle. Ordner muss UID 10001 gehören (chown) oder named volume nehmen.
       - ${SHELF_LIBRARY:-./library}:/library
+      # Optional: die Konfiguration von shelf und der Web-App.
+      # - ./config/shelf.toml:/config/shelf/config.toml:ro
+      # - ./config/shelf-web.toml:/config/shelf-web/config.toml:ro
