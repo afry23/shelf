@@ -10,6 +10,7 @@
 #   delay_ms    wait before the answer
 #   crash       true: end the process without an answer
 #   big         n: answer {"text": <n characters>}
+#   cases       [{"when": {param: value}, "result": ...}]: the first case whose params all match answers
 #   dataset     [work, ...]: works.browse over these works (q filters, sort, order, offset, limit, facets)
 # `status` has a default (protocol 1).
 
@@ -156,6 +157,15 @@ defmodule Fake do
   def answer(id, %{"delay_ms" => ms} = spec, params) do
     Process.sleep(ms)
     answer(id, Map.delete(spec, "delay_ms"), params)
+  end
+
+  def answer(id, %{"cases" => cases}, params) do
+    found =
+      Enum.find(cases, fn c ->
+        Enum.all?(c["when"], fn {k, v} -> to_string(params[k]) == to_string(v) end)
+      end)
+
+    if found, do: answer(id, found, params), else: answer(id, nil, params)
   end
 
   def answer(id, %{"dataset" => works}, params), do: Dataset.browse(id, works, params)

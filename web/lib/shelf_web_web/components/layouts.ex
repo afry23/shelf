@@ -26,6 +26,7 @@ defmodule ShelfWebWeb.Layouts do
 
   """
   attr :flash, :map, required: true, doc: "the map of flash messages"
+  attr :q, :string, default: "", doc: "the query shown in the search field"
 
   attr :current_scope, :map,
     default: nil,
@@ -39,6 +40,16 @@ defmodule ShelfWebWeb.Layouts do
       <div class="flex-1">
         <a href="/" class="flex w-fit items-center gap-2 text-lg font-semibold">shelf</a>
       </div>
+      <form action="/search" method="get" role="search" class="flex-1 px-4">
+        <input
+          type="search"
+          name="q"
+          value={@q}
+          aria-label="Search"
+          placeholder="Search the library"
+          class="input input-bordered input-sm w-full max-w-md"
+        />
+      </form>
       <div class="flex-none">
         <ul class="flex px-1 space-x-4 items-center">
           <li><.theme_toggle /></li>

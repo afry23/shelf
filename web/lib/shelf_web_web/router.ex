@@ -36,6 +36,7 @@ defmodule ShelfWebWeb.Router do
     live_session :default, on_mount: {ShelfWebWeb.Auth, :require} do
       live "/", LibraryLive
       live "/library", LibraryLive
+      live "/search", SearchLive
     end
   end
 

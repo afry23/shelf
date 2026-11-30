@@ -1,0 +1,32 @@
+defmodule ShelfWeb.Format do
+  @moduledoc "Small helpers for showing things to people."
+
+  def plural(1, one, _many), do: "1 #{one}"
+  def plural(n, _one, many), do: "#{n} #{many}"
+
+  def author_line(authors), do: Enum.join(authors || [], ", ")
+
+  @doc """
+  The address of the reader for a file, at a place in it. A PDF location is `page=12`, an EPUB location an
+  `epubcfi(...)`: `/read/{fileId}#page=12` and `/read/{fileId}#cfi=epubcfi(...)`.
+  """
+  def read_link(file_id, location \\ nil)
+  def read_link(file_id, nil), do: "/read/" <> URI.encode(file_id, &URI.char_unreserved?/1)
+  def read_link(file_id, ""), do: read_link(file_id, nil)
+
+  def read_link(file_id, "epubcfi(" <> _ = location),
+    do: read_link(file_id) <> "#cfi=" <> location
+
+  def read_link(file_id, location), do: read_link(file_id) <> "#" <> location
+
+  @doc "Splits a snippet of the search into `{text, hit?}` parts; shelf marks a hit as [word]."
+  def snippet_parts(snippet) do
+    Regex.split(~r/\[([^\]]+)\]/, snippet, include_captures: true, trim: true)
+    |> Enum.map(fn part ->
+      case Regex.run(~r/^\[([^\]]+)\]$/, part) do
+        [_, word] -> {word, true}
+        _ -> {part, false}
+      end
+    end)
+  end
+end
