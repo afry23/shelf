@@ -31,21 +31,6 @@ defmodule ShelfWeb.JobsFeatureTest do
     end
   end
 
-  defgiven ~r/^a new library made by the real shelf$/, _vars, _state do
-    binary = System.fetch_env!("SHELF_BINARY")
-    library = Path.join(tmp_dir("real-jobs"), "library")
-    {_, 0} = System.cmd(binary, ["init", library], stderr_to_stdout: true)
-    options = Application.get_env(:shelf_web, :job_options)
-
-    Application.put_env(
-      :shelf_web,
-      :job_options,
-      Keyword.merge(options, binary: binary, library: library)
-    )
-
-    :ok
-  end
-
   defgiven ~r/^the sample works$/, _vars, _state do
     put_fixture("works", sample_works())
     :ok

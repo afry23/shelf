@@ -654,7 +654,12 @@ end
 defmodule Run do
   def main(argv) do
     fixtures = System.fetch_env!("FAKE_SHELF_FIXTURES") |> File.read!() |> JSON.decode!()
-    key = argv |> Enum.take_while(&(&1 != "--json")) |> Enum.join(" ")
+    # The copy of an upload has a path that changes: it is "<upload>" in the key.
+    key =
+      argv
+      |> Enum.take_while(&(&1 != "--json"))
+      |> Enum.map_join(" ", &if(&1 =~ "shelf_web_upload_", do: "<upload>", else: &1))
+
     spec = get_in(fixtures, ["jobs", key]) || %{}
     delay = spec["delay_ms"] || 0
 

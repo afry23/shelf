@@ -53,6 +53,7 @@ defmodule ShelfWebWeb.Layouts do
         <a href="/organize" class="link link-hover">Organize</a>
         <a href="/stats" class="link link-hover">Stats</a>
         <a href="/doctor" class="link link-hover">Doctor</a>
+        <a href="/tools" class="link link-hover">Tools</a>
         <.live_component :if={@live} module={ShelfWebWeb.JobsBadge} id="jobs-badge" />
         <a :if={!@live} href="/jobs" class="link link-hover">Jobs</a>
       </nav>

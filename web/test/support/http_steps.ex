@@ -57,6 +57,10 @@ defmodule ShelfWeb.HttpSteps do
     assert String.starts_with?(ShelfWeb.Http.header(answer, name) || "", value)
   end
 
+  defthen ~r/^the answer body starts with "(?<text>[^"]*)"$/, %{text: text}, %{answer: answer} do
+    assert String.starts_with?(answer.resp_body, text)
+  end
+
   defthen ~r/^the answer has an ETag$/, _vars, %{answer: answer} do
     assert ShelfWeb.Http.header(answer, "etag") =~ ~r/^".+"$/
     {:ok, %{kept_etag: ShelfWeb.Http.header(answer, "etag")}}

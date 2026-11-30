@@ -46,6 +46,7 @@ defmodule ShelfWebWeb.Router do
       live "/stats", StatsLive
       live "/doctor", DoctorLive
       live "/jobs", JobsLive
+      live "/tools", ToolsLive
       live "/works/:id", WorkLive
     end
   end
@@ -56,6 +57,7 @@ defmodule ShelfWebWeb.Router do
     get "/files/:id", FileController, :file
     get "/files/:id/assets/*name", FileController, :asset
     get "/works/:id/cover", FileController, :cover
+    get "/tools/notes-export", ExportController, :notes
     get "/works/:id/export.md", ExportController, :markdown
     get "/works/:id/citation/:format", ExportController, :citation
   end
