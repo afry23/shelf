@@ -10,7 +10,126 @@
 #   delay_ms    wait before the answer
 #   crash       true: end the process without an answer
 #   big         n: answer {"text": <n characters>}
+#   dataset     [work, ...]: works.browse over these works (q filters, sort, order, offset, limit, facets)
 # `status` has a default (protocol 1).
+
+defmodule Dataset do
+  @facets [
+    {"tags", "tag"},
+    {"authors", "author"},
+    {"publishers", "publisher"},
+    {"languages", "lang"},
+    {"years", "year"},
+    {"formats", "format"},
+    {"statuses", "status"},
+    {"series", "series"},
+    {"types", "type"}
+  ]
+
+  def browse(id, works, params) do
+    q = params["q"] || ""
+
+    case filter(works, tokens(q)) do
+      {:error, message} ->
+        %{"id" => id, "error" => %{"kind" => "Invalid", "message" => message}}
+
+      {:ok, found} ->
+        sorted = sort(found, params["sort"] || "title", params["order"] || "asc")
+        offset = to_int(params["offset"], 0)
+        limit = to_int(params["limit"], 20)
+
+        %{
+          "id" => id,
+          "result" => %{
+            "total" => length(found),
+            "offset" => offset,
+            "limit" => limit,
+            "items" => sorted |> Enum.drop(offset) |> Enum.take(limit),
+            "facets" => facets(found)
+          }
+        }
+    end
+  end
+
+  defp to_int(nil, d), do: d
+  defp to_int(n, _) when is_integer(n), do: n
+
+  defp to_int(s, d),
+    do:
+      (case Integer.parse(s) do
+         {n, ""} -> n
+         _ -> d
+       end)
+
+  defp tokens(q), do: Regex.scan(~r/(?:[^\s"]|"[^"]*")+/, q) |> List.flatten()
+
+  defp filter(works, []), do: {:ok, works}
+
+  defp filter(works, [token | rest]) do
+    case Regex.run(
+           ~r/^(tag|author|publisher|lang|year|format|status|series|type):"?(.*?)"?$/,
+           token
+         ) do
+      [_, "year", v] ->
+        case Integer.parse(v) do
+          {n, ""} -> filter(Enum.filter(works, &(&1["year"] == n)), rest)
+          _ -> {:error, "year: '#{v}' is not a number"}
+        end
+
+      [_, field, v] ->
+        filter(Enum.filter(works, &(v in values(&1, field))), rest)
+
+      _ ->
+        {:error, "unknown filter #{token}"}
+    end
+  end
+
+  defp values(w, "tag"), do: w["tags"] || []
+  defp values(w, "author"), do: w["authors"] || []
+  defp values(w, "publisher"), do: List.wrap(w["publisher"])
+  defp values(w, "lang"), do: List.wrap(w["language"])
+  defp values(w, "year"), do: List.wrap(w["year"]) |> Enum.map(&to_string/1)
+  defp values(w, "format"), do: w["formats"] || []
+  defp values(w, "status"), do: List.wrap(w["readStatus"])
+  defp values(w, "series"), do: List.wrap(w["series"])
+  defp values(w, "type"), do: List.wrap(w["type"])
+
+  defp sort(works, field, order) do
+    key = fn w ->
+      case field do
+        "year" -> w["year"] || 0
+        "author" -> surname(List.first(w["authors"] || []) || "")
+        _ -> String.downcase(w["title"])
+      end
+    end
+
+    sorted = Enum.sort_by(works, key)
+    if order == "desc", do: Enum.reverse(sorted), else: sorted
+  end
+
+  # The last word of the name, without accents: "Jördis Ålander" sorts as "alander".
+  defp surname(name) do
+    name
+    |> String.split()
+    |> List.last("")
+    |> String.normalize(:nfd)
+    |> String.downcase()
+    |> String.replace(~r/[^a-z]/, "")
+  end
+
+  defp facets(works) do
+    for {key, field} <- @facets, into: %{} do
+      counts = works |> Enum.flat_map(&(values(&1, field) |> Enum.uniq())) |> Enum.frequencies()
+
+      list =
+        counts
+        |> Enum.sort_by(fn {v, n} -> {-n, v} end)
+        |> Enum.map(fn {v, n} -> %{"value" => v, "count" => n} end)
+
+      {key, list}
+    end
+  end
+end
 
 defmodule Fake do
   def fixtures do
@@ -39,6 +158,7 @@ defmodule Fake do
     answer(id, Map.delete(spec, "delay_ms"), params)
   end
 
+  def answer(id, %{"dataset" => works}, params), do: Dataset.browse(id, works, params)
   def answer(id, %{"error" => error}, _), do: %{"id" => id, "error" => error}
   def answer(id, %{"echo" => true}, params), do: %{"id" => id, "result" => params}
 

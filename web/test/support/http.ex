@@ -16,6 +16,13 @@ defmodule ShelfWeb.Http do
 
   def header(conn, name), do: conn |> get_resp_header(name) |> List.first()
 
+  @doc "Changes the settings for the rest of the test."
+  def with_settings(fun) do
+    old = ShelfWeb.Settings.all()
+    ShelfWeb.Settings.put(fun.(old))
+    ExUnit.Callbacks.on_exit(fn -> ShelfWeb.Settings.put(old) end)
+  end
+
   def with_token(token) do
     old = ShelfWeb.Settings.all()
     ShelfWeb.Settings.put(put_in(old.server.token, token))

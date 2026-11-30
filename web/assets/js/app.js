@@ -26,10 +26,34 @@ import {hooks as colocatedHooks} from "phoenix-colocated/shelf_web"
 import topbar from "../vendor/topbar"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
+// The view and the page size that a person chose are kept in the browser; the server asks for them once on mount
+// and the page tells the browser to store a new choice.
+const Hooks = {
+  Prefs: {
+    mounted() {
+      const read = (key) => {
+        try {
+          return localStorage.getItem(key)
+        } catch (_) {
+          return null
+        }
+      }
+      this.pushEvent("prefs", {view: read("shelf.view"), limit: read("shelf.pageSize")})
+      this.handleEvent("store", ({key, value}) => {
+        try {
+          localStorage.setItem(key, value)
+        } catch (_) {
+          // A convenience only.
+        }
+      })
+    },
+  },
+}
+
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},
-  hooks: {...colocatedHooks},
+  hooks: {...colocatedHooks, ...Hooks},
 })
 
 // Show progress bar on live navigation and form submits

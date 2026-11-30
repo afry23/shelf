@@ -63,4 +63,76 @@ defmodule ShelfWeb.ShelfFixtures do
 
     name
   end
+
+  @doc "The three sample books of the library features."
+  def sample_books do
+    [
+      %{
+        "id" => "01J9Z3K0000000000000000001",
+        "title" => "Kubernetes Patterns",
+        "subtitle" => "Reusable Elements",
+        "authors" => ["Bilgin Ibryam"],
+        "language" => "en",
+        "publisher" => "O'Reilly Media",
+        "year" => 2019,
+        "tags" => ["cloud/kubernetes", "devops"],
+        "readStatus" => "read",
+        "formats" => ["epub"],
+        "hasCover" => false
+      },
+      %{
+        "id" => "01J9Z3K0000000000000000002",
+        "title" => "Event Sourcing in Practice",
+        "subtitle" => nil,
+        "authors" => ["Jördis Ålander"],
+        "language" => "en",
+        "publisher" => "Manning Publications",
+        "year" => 2021,
+        "tags" => ["architektur/ddd", "cloud/azure"],
+        "readStatus" => "unread",
+        "formats" => ["pdf"],
+        "hasCover" => true
+      },
+      %{
+        "id" => "01J9Z3K0000000000000000003",
+        "title" => "Verteilte Systeme verstehen",
+        "subtitle" => nil,
+        "authors" => ["Lukas Weiß"],
+        "language" => "de",
+        "publisher" => "Manning Publications",
+        "year" => 2015,
+        "tags" => ["architektur/verteilte-systeme", "architektur/ddd"],
+        "readStatus" => "unread",
+        "formats" => ["epub"],
+        "hasCover" => false
+      }
+    ]
+  end
+
+  def filler_books(n) do
+    for i <- 1..n do
+      number = i |> Integer.to_string() |> String.pad_leading(3, "0")
+
+      %{
+        "id" => "FILLER#{number}",
+        "title" => "Filler Book #{number}",
+        "subtitle" => nil,
+        "authors" => ["Filler Author"],
+        "language" => "en",
+        "publisher" => "Filler Press",
+        "year" => 2000 + rem(i, 20),
+        "tags" => [],
+        "readStatus" => "unread",
+        "formats" => ["epub"],
+        "hasCover" => false
+      }
+    end
+  end
+
+  @doc "A fake shelf in a temp dir whose works.browse answers over the given works."
+  def start_library(works) do
+    use_fixtures(tmp_dir("library"))
+    put_fixture("works.browse", %{"dataset" => works})
+    start_pool([])
+  end
 end
