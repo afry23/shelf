@@ -84,6 +84,37 @@ Hooks.Reader = {
   },
 }
 
+// The keys of the lists: "/" goes to the search field, "j" and "k" move through the books, results and entries
+// (elements with data-nav), Enter opens the one that has the focus, Escape leaves a field or an entry.
+document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
+  const active = document.activeElement
+  const typing = active instanceof HTMLElement && (active.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName))
+  if (event.key === "Escape") {
+    if (typing || active?.closest?.("[data-nav]")) active.blur()
+    return
+  }
+  if (typing) return
+  if (event.key === "/") {
+    const field = document.querySelector("input[type=search][aria-label=Search]")
+    if (field) {
+      event.preventDefault()
+      field.focus()
+      field.select()
+    }
+  } else if (event.key === "j" || event.key === "k") {
+    const items = [...document.querySelectorAll("[data-nav]")].filter((el) => el.offsetParent !== null)
+    if (items.length === 0) return
+    const at = items.indexOf(active?.closest?.("[data-nav]"))
+    const next = event.key === "j" ? Math.min(at + 1, items.length - 1) : Math.max(at - 1, 0)
+    items[at === -1 && event.key === "k" ? 0 : next].focus()
+    items[at === -1 && event.key === "k" ? 0 : next].scrollIntoView({block: "nearest"})
+    event.preventDefault()
+  } else if (event.key === "Enter" && active?.matches?.("[data-nav]") && active.tagName !== "A") {
+    active.querySelector("a")?.click()
+  }
+})
+
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},

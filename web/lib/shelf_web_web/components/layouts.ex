@@ -44,17 +44,25 @@ defmodule ShelfWebWeb.Layouts do
       <div class="flex-1">
         <a href="/" class="flex w-fit items-center gap-2 text-lg font-semibold">shelf</a>
       </div>
-      <nav aria-label="Main" class="flex gap-4 text-sm">
+      <nav aria-label="Main" class="flex items-center gap-4 text-sm">
         <a href="/library" class="link link-hover">Library</a>
         <a href="/reading-list" class="link link-hover">Reading list</a>
-        <a href="/tags" class="link link-hover">Tags</a>
         <a href="/highlights" class="link link-hover">Highlights</a>
-        <a href="/review" class="link link-hover">Review</a>
-        <a href="/duplicates" class="link link-hover">Duplicates</a>
-        <a href="/organize" class="link link-hover">Organize</a>
-        <a href="/stats" class="link link-hover">Stats</a>
-        <a href="/doctor" class="link link-hover">Doctor</a>
-        <a href="/tools" class="link link-hover">Tools</a>
+        <div class="dropdown dropdown-end">
+          <div tabindex="0" role="button" class="link link-hover" aria-label="More pages">More</div>
+          <ul
+            tabindex="0"
+            class="dropdown-content menu z-10 mt-2 w-44 rounded-box bg-base-200 p-2 shadow"
+          >
+            <li><a href="/tags">Tags</a></li>
+            <li><a href="/review">Review</a></li>
+            <li><a href="/duplicates">Duplicates</a></li>
+            <li><a href="/organize">Organize</a></li>
+            <li><a href="/stats">Stats</a></li>
+            <li><a href="/doctor">Doctor</a></li>
+            <li><a href="/tools">Tools</a></li>
+          </ul>
+        </div>
         <.live_component :if={@live} module={ShelfWebWeb.JobsBadge} id="jobs-badge" />
         <a :if={!@live} href="/jobs" class="link link-hover">Jobs</a>
       </nav>

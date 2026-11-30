@@ -815,7 +815,12 @@ defmodule ShelfWebWeb.LibraryLive do
             >
               <li :for={book <- @list["items"]} class="relative">
                 <.tick :if={@select_mode} book={book} selected={@selected} />
-                <a href={"/works/#{book["id"]}"} class="block space-y-1" aria-label={book["title"]}>
+                <a
+                  href={"/works/#{book["id"]}"}
+                  data-nav
+                  class="block space-y-1"
+                  aria-label={book["title"]}
+                >
                   <.cover book={book} />
                   <span class="block font-semibold leading-tight">{book["title"]}</span>
                   <span :if={book["authors"] != []} class="block text-sm opacity-80">{authors(book)}</span>
@@ -833,6 +838,7 @@ defmodule ShelfWebWeb.LibraryLive do
                 <.tick :if={@select_mode} book={book} selected={@selected} />
                 <a
                   href={"/works/#{book["id"]}"}
+                  data-nav
                   aria-label={book["title"]}
                   class="grid grid-cols-[3rem_minmax(0,1fr)_4rem_8rem_6rem] items-center gap-4 py-2"
                 >

@@ -7,28 +7,30 @@ export const SAVE_INTERVAL_MS = 30_000
  * left. `send(locator)` hands the place to the server. `known` is the position that needs no saving: the one the file
  * already has, or the start of a file that was never read.
  */
-export function createProgress(send, known, interval = SAVE_INTERVAL_MS) {
+export function createProgress(send, known, {leave = send, interval = SAVE_INTERVAL_MS} = {}) {
   let saved = known
   let pending = null
   let lastSent = 0
   let timer
 
-  function flush() {
+  // `leaving`: the page is hidden or closed, and the socket may be gone: the place goes by `leave`.
+  function flush(leaving = false) {
     clearTimeout(timer)
     timer = undefined
     if (pending !== null && pending !== saved) {
       saved = pending
       lastSent = Date.now()
-      send(pending)
+      ;(leaving ? leave : send)(pending)
     }
     pending = null
   }
 
   const onHide = () => {
-    if (document.visibilityState === "hidden") flush()
+    if (document.visibilityState === "hidden") flush(true)
   }
+  const onLeave = () => flush(true)
   document.addEventListener("visibilitychange", onHide)
-  addEventListener("pagehide", flush)
+  addEventListener("pagehide", onLeave)
 
   return {
     move(locator) {
@@ -40,15 +42,15 @@ export function createProgress(send, known, interval = SAVE_INTERVAL_MS) {
       }
       const wait = lastSent + interval - Date.now()
       if (wait <= 0) flush()
-      else if (timer === undefined) timer = setTimeout(flush, wait)
+      else if (timer === undefined) timer = setTimeout(() => flush(), wait)
     },
     start(locator) {
       saved = locator
     },
     close() {
-      flush()
+      flush(true)
       document.removeEventListener("visibilitychange", onHide)
-      removeEventListener("pagehide", flush)
+      removeEventListener("pagehide", onLeave)
     },
   }
 }

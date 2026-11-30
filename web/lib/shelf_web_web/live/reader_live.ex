@@ -148,7 +148,7 @@ defmodule ShelfWebWeb.ReaderLive do
                   data-progress={get_in(@file, ["progress", "locator"])}
                   data-annotations={JSON.encode!(@notes)}
                   aria-label={@book["title"]}
-                  class="h-[75vh] min-h-96 w-full rounded border border-base-300"
+                  class="h-[calc(100dvh-11rem)] min-h-96 w-full rounded border border-base-300"
                 >
                 </div>
                 <article :if={@article} aria-label={@book["title"]} class="prose mx-auto max-w-2xl">

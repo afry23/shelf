@@ -14,6 +14,13 @@ defmodule ShelfWebWeb.Router do
     plug ShelfWebWeb.Auth, on_fail: :redirect
   end
 
+  # A request from the script of a page that changes something: the CSRF token of the page, and the access token.
+  pipeline :script do
+    plug :fetch_session
+    plug :protect_from_forgery
+    plug ShelfWebWeb.Auth, on_fail: :status
+  end
+
   pipeline :files do
     plug :fetch_session
     plug ShelfWebWeb.Auth, on_fail: :status
@@ -51,6 +58,12 @@ defmodule ShelfWebWeb.Router do
       live "/highlights", HighlightsLive
       live "/works/:id", WorkLive
     end
+  end
+
+  scope "/", ShelfWebWeb do
+    pipe_through :script
+
+    post "/files/:id/progress", ProgressController, :create
   end
 
   scope "/", ShelfWebWeb do

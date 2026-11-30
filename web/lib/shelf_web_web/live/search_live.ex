@@ -124,7 +124,7 @@ defmodule ShelfWebWeb.SearchLive do
               {Format.plural(@result["total"], "book", "books")} for “{@q}”
             </p>
             <ul aria-label="Results" class="mt-3 space-y-5">
-              <li :for={item <- @result["results"]}>
+              <li :for={item <- @result["results"]} data-nav tabindex="-1">
                 <h2 class="text-lg font-semibold">
                   <a href={"/works/#{item["id"]}"} aria-label={item["title"]} class="link">{item[
                     "title"

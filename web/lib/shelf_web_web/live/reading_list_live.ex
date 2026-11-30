@@ -56,7 +56,11 @@ defmodule ShelfWebWeb.ReadingListLive do
             </p>
             <ul aria-label="Reading list" class="grid gap-4">
               <li :for={work <- @list["works"]} id={"entry-#{work["id"]}"}>
-                <article class="grid grid-cols-[5rem_1fr] gap-4 rounded border border-base-300 p-4">
+                <article
+                  data-nav
+                  tabindex="-1"
+                  class="grid grid-cols-[5rem_1fr] gap-4 rounded border border-base-300 p-4"
+                >
                   <div><.cover book={work} /></div>
                   <div class="grid content-start gap-1">
                     <h2 class="text-lg font-semibold">

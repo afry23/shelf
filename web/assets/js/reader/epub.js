@@ -13,7 +13,7 @@ const sizes = {min: 70, max: 200, step: 10}
 const measures = {narrow: {label: "Narrow", pixels: 560}, medium: {label: "Medium", pixels: 720}, wide: {label: "Wide", pixels: 960}}
 
 /** The reader of an EPUB (foliate-js): pages or a scroll, themes, size, contents, search, highlights and bookmarks. */
-export async function openEpub({root, send, url, name, locator, citable, notes, onSelectNote}) {
+export async function openEpub({root, send, leave, url, name, locator, citable, notes, onSelectNote}) {
   let theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
   let size = 100
   let flow = "paginated"
@@ -28,7 +28,7 @@ export async function openEpub({root, send, url, name, locator, citable, notes, 
   const drawn = new Map() // locator -> color of the highlight that is drawn
 
   const frame = createFrame(root, {background: themes[theme].background})
-  const progress = createProgress((l) => send("progress", {locator: l}), locator || null)
+  const progress = createProgress((l) => send("progress", {locator: l}), locator || null, {leave})
 
   // -- toolbar
   const percent = h("span", {role: "status", class: "opacity-70"}, "0%")

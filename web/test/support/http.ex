@@ -14,6 +14,23 @@ defmodule ShelfWeb.Http do
     Phoenix.ConnTest.dispatch(conn, @endpoint, :get, path)
   end
 
+  @doc """
+  A JSON post. The test connection skips the CSRF check unless `csrf: true`, which takes it back and sends no token.
+  """
+  def post_json(path, body, opts \\ []) do
+    conn =
+      Phoenix.ConnTest.build_conn()
+      |> put_req_header("content-type", "application/json")
+      |> then(fn c ->
+        if opts[:csrf], do: put_private(c, :plug_skip_csrf_protection, false), else: c
+      end)
+
+    Phoenix.ConnTest.dispatch(conn, @endpoint, :post, path, JSON.encode!(body))
+  rescue
+    e in Plug.CSRFProtection.InvalidCSRFTokenError ->
+      %Plug.Conn{status: 403, resp_body: Exception.message(e)}
+  end
+
   def header(conn, name), do: conn |> get_resp_header(name) |> List.first()
 
   @doc "Changes the settings for the rest of the test."

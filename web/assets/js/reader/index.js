@@ -6,9 +6,20 @@ import {openPdf} from "./pdf_reader.js"
 async function open(hook, root) {
   const dataset = root.dataset
   const send = (event, payload) => hook.pushEvent(event, payload)
+  // When the page is left the socket may be gone: the place goes in a request that survives the page.
+  const csrf = document.querySelector("meta[name='csrf-token']")?.getAttribute("content") ?? ""
+  const leave = (locator) =>
+    fetch(`/files/${encodeURIComponent(dataset.file)}/progress`, {
+      method: "POST",
+      keepalive: true,
+      credentials: "same-origin",
+      headers: {"content-type": "application/json", "x-csrf-token": csrf},
+      body: JSON.stringify({locator}),
+    }).catch(() => {})
   const options = {
     root,
     send,
+    leave,
     url: dataset.url,
     name: dataset.name || "book",
     locator: dataset.progress || null,

@@ -11,7 +11,7 @@ const PENDING = 3 // FindState.PENDING of the viewer
  * A PDF page has no positions in its text that a location could name, so a highlight keeps the page and the areas
  * that were marked, as fractions of the page.
  */
-export async function openPdf({root, send, url, locator, citable, notes, onSelectNote}) {
+export async function openPdf({root, send, leave, url, locator, citable, notes, onSelectNote}) {
   GlobalWorkerOptions.workerSrc = "/assets/js/pdf.worker.js"
 
   let items = notes
@@ -24,7 +24,7 @@ export async function openPdf({root, send, url, locator, citable, notes, onSelec
   let finding = false
 
   const frame = createFrame(root)
-  const progress = createProgress((l) => send("progress", {locator: l}), locator || "page=1")
+  const progress = createProgress((l) => send("progress", {locator: l}), locator || "page=1", {leave})
 
   const container = h("div", {class: "absolute inset-0 overflow-auto bg-base-200"})
   const viewerElement = h("div", {class: "pdfViewer"})

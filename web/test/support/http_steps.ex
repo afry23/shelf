@@ -37,6 +37,13 @@ defmodule ShelfWeb.HttpSteps do
     {:ok, %{kept_etag: ShelfWeb.Http.header(answer, "etag")}}
   end
 
+  defwhen ~r/^I post the place "(?<locator>[^"]*)" of the file "(?<id>[^"]+)"(?<csrf> without the CSRF token)?$/,
+          %{locator: locator, id: id, csrf: csrf},
+          _state do
+    path = "/files/" <> URI.encode(id, &URI.char_unreserved?/1) <> "/progress"
+    {:ok, %{answer: ShelfWeb.Http.post_json(path, %{"locator" => locator}, csrf: csrf != "")}}
+  end
+
   defthen ~r/^the answer status is (?<status>\d+)$/, %{status: status}, %{answer: answer} do
     assert answer.status == String.to_integer(status)
   end
