@@ -33,7 +33,8 @@ defmodule ShelfWebWeb.Router do
   scope "/", ShelfWebWeb do
     pipe_through [:browser, :authenticated]
 
-    live_session :default, on_mount: {ShelfWebWeb.Auth, :require} do
+    live_session :default,
+      on_mount: [{ShelfWebWeb.Auth, :require}, {ShelfWebWeb.JobsHook, :default}] do
       live "/", LibraryLive
       live "/library", LibraryLive
       live "/search", SearchLive
@@ -44,6 +45,7 @@ defmodule ShelfWebWeb.Router do
       live "/organize", OrganizeLive
       live "/stats", StatsLive
       live "/doctor", DoctorLive
+      live "/jobs", JobsLive
       live "/works/:id", WorkLive
     end
   end

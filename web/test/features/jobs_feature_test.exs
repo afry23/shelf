@@ -2,55 +2,16 @@ defmodule ShelfWeb.JobsFeatureTest do
   use Cabbage.Feature, file: "jobs.feature", async: false
 
   import ShelfWeb.ShelfFixtures
+  import ShelfWeb.JobHelpers, only: [job_spec: 2, all_kinds: 1]
   import_steps(ShelfWeb.HttpSteps)
+  import_steps(ShelfWeb.JobSteps)
 
   alias ShelfWeb.Jobs
 
   setup do
-    use_fixtures(tmp_dir("jobs"))
-    start_pool([])
-
-    previous = Application.get_env(:shelf_web, :job_options)
-
-    Application.put_env(:shelf_web, :job_options,
-      binary: fake_binary(),
-      library: "/library",
-      kill_after_ms: 5_000
-    )
-
-    Jobs.reset()
+    ShelfWeb.JobHelpers.setup_jobs()
     Jobs.subscribe()
-
-    on_exit(fn ->
-      Jobs.reset()
-
-      if previous,
-        do: Application.put_env(:shelf_web, :job_options, previous),
-        else: Application.delete_env(:shelf_web, :job_options)
-    end)
-
     {:ok, %{job: nil}}
-  end
-
-  defp job_spec(key, spec) do
-    path = System.fetch_env!("FAKE_SHELF_FIXTURES")
-    map = path |> File.read!() |> JSON.decode!()
-    jobs = Map.get(map, "jobs", %{})
-    File.write!(path, JSON.encode!(Map.put(map, "jobs", Map.put(jobs, key, spec))))
-  end
-
-  defp all_kinds(spec) do
-    for key <- [
-          "reindex",
-          "reindex --metadata-only",
-          "reindex --embeddings",
-          "scan",
-          "covers",
-          "model install"
-        ],
-        do: job_spec(key, spec)
-
-    job_spec("import --move --paper /books/new", spec)
   end
 
   # The events stay in the mailbox for the step that looks at them, so a wait polls the manager.
@@ -87,75 +48,6 @@ defmodule ShelfWeb.JobsFeatureTest do
 
   defgiven ~r/^the sample works$/, _vars, _state do
     put_fixture("works", sample_works())
-    :ok
-  end
-
-  defgiven ~r/^shelf reindexes in the phases "(?<a>[^"]+)" and "(?<b>[^"]+)" with (?<n>\d+) works$/,
-           %{a: a, b: b, n: n},
-           _state do
-    n = String.to_integer(n)
-
-    job_spec("reindex", %{
-      "progress" => [[a, 0, n], [a, n, n], [b, 0, n], [b, n, n]],
-      "result" => %{"works" => n, "files" => n, "problems" => 0, "interrupted" => false}
-    })
-
-    :ok
-  end
-
-  defgiven ~r/^shelf answers every run with a line of its arguments$/, _vars, _state do
-    all_kinds(%{"echo_args" => true})
-    :ok
-  end
-
-  defgiven ~r/^shelf fails with the message "(?<text>[^"]+)" and the exit code (?<code>\d+)$/,
-           %{text: text, code: code},
-           _state do
-    job_spec("scan", %{"log" => [text], "exit" => String.to_integer(code)})
-    :ok
-  end
-
-  defgiven ~r/^shelf answers an interrupted run$/, _vars, _state do
-    job_spec("scan", %{"result" => %{"interrupted" => true}, "exit" => 1})
-    :ok
-  end
-
-  defgiven ~r/^shelf reindexes slowly and does not end by itself$/, _vars, _state do
-    job_spec("reindex", %{
-      "delay_ms" => 200,
-      "progress" => [["index", 0, 10], ["index", 5, 10]],
-      "hang" => true
-    })
-
-    :ok
-  end
-
-  defgiven ~r/^shelf reindexes slowly and does not end by itself, and ignores the stop$/,
-           _vars,
-           _state do
-    job_spec("reindex", %{
-      "progress" => [["index", 0, 10]],
-      "hang" => true,
-      "ignore_term" => true
-    })
-
-    :ok
-  end
-
-  defgiven ~r/^jobs are killed after (?<ms>\d+) ms$/, %{ms: ms}, _state do
-    options = Application.get_env(:shelf_web, :job_options)
-
-    Application.put_env(
-      :shelf_web,
-      :job_options,
-      Keyword.put(options, :kill_after_ms, String.to_integer(ms))
-    )
-
-    :ok
-  end
-
-  defgiven ~r/^the history keeps (?<n>\d+) jobs$/, %{n: n}, _state do
-    ShelfWeb.Jobs.Manager.keep_history(String.to_integer(n))
     :ok
   end
 

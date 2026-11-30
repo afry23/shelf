@@ -28,6 +28,10 @@ defmodule ShelfWebWeb.Layouts do
   attr :flash, :map, required: true, doc: "the map of flash messages"
   attr :q, :string, default: "", doc: "the query shown in the search field"
 
+  attr :live, :boolean,
+    default: true,
+    doc: "false for a page that is no LiveView (no live job badge)"
+
   attr :current_scope, :map,
     default: nil,
     doc: "the current [scope](https://phoenix.hexdocs.pm/scopes.html)"
@@ -49,6 +53,8 @@ defmodule ShelfWebWeb.Layouts do
         <a href="/organize" class="link link-hover">Organize</a>
         <a href="/stats" class="link link-hover">Stats</a>
         <a href="/doctor" class="link link-hover">Doctor</a>
+        <.live_component :if={@live} module={ShelfWebWeb.JobsBadge} id="jobs-badge" />
+        <a :if={!@live} href="/jobs" class="link link-hover">Jobs</a>
       </nav>
       <form action="/search" method="get" role="search" class="flex-1 px-4">
         <input

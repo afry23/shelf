@@ -3,7 +3,7 @@ defmodule ShelfWebWeb.SessionHTML do
 
   def new(assigns) do
     ~H"""
-    <Layouts.app flash={@flash}>
+    <Layouts.app flash={@flash} live={false}>
       <div class="mx-auto max-w-sm space-y-4">
         <h1 class="text-xl font-semibold">Sign in</h1>
         <p :if={@error} role="alert" class="text-error">{@error}</p>
