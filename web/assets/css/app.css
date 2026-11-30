@@ -2,6 +2,8 @@
    https://tailwindcss.com/docs/configuration */
 
 @import "tailwindcss" source(none);
+/* The pages of the PDF reader (pdf.js). */
+@import "../node_modules/pdfjs-dist/web/pdf_viewer.css";
 @import "phoenix-colocated/shelf_web/colocated.css";
 @source "../css";
 @source "../js";

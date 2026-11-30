@@ -19,7 +19,12 @@ defmodule ShelfWebWeb.Notes do
     "orange" => "#e8955a"
   }
 
+  @color_names ~w(yellow green blue pink orange)
+
   def colors, do: @colors
+
+  @doc "The colors in the order that the reader shows them."
+  def color_list, do: Enum.map(@color_names, &{&1, @colors[&1]})
 
   def init(socket) do
     assign(socket,
@@ -205,7 +210,7 @@ defmodule ShelfWebWeb.Notes do
               class="flex gap-1"
             >
               <button
-                :for={{name, value} <- colors()}
+                :for={{name, value} <- color_list()}
                 type="button"
                 class="size-4 rounded-full border border-base-300"
                 style={"background: #{value}"}

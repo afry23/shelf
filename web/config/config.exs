@@ -34,6 +34,19 @@ config :esbuild,
       ~w(js/app.js --bundle --target=es2022 --outdir=../priv/static/assets/js --external:/fonts/* --external:/images/* --alias:@=.),
     cd: Path.expand("../assets", __DIR__),
     env: %{"NODE_PATH" => [Path.expand("../deps", __DIR__), Mix.Project.build_path()]}
+  ],
+  # The reader (foliate-js, pdf.js) is a script of its own that the page loads when a book is opened.
+  shelf_reader: [
+    args:
+      ~w(js/reader/index.js --bundle --target=es2022 --format=iife --outfile=../priv/static/assets/js/reader.js),
+    cd: Path.expand("../assets", __DIR__),
+    env: %{"NODE_PATH" => Path.expand("../assets/node_modules", __DIR__)}
+  ],
+  shelf_pdf_worker: [
+    args:
+      ~w(js/reader/pdf_worker.js --bundle --target=es2022 --format=iife --outfile=../priv/static/assets/js/pdf.worker.js),
+    cd: Path.expand("../assets", __DIR__),
+    env: %{"NODE_PATH" => Path.expand("../assets/node_modules", __DIR__)}
   ]
 
 # Configure tailwind (the version is required)

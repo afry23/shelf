@@ -16,6 +16,9 @@ config :shelf_web, ShelfWebWeb.Endpoint,
   secret_key_base: "PDd3E1mqW6SmgFFBosct62+z3MCcsomTeNcxMLualVHFKBTsqX5Erk18hr71sL+V",
   watchers: [
     esbuild: {Esbuild, :install_and_run, [:shelf_web, ~w(--sourcemap=inline --watch)]},
+    esbuild_reader: {Esbuild, :install_and_run, [:shelf_reader, ~w(--sourcemap=inline --watch)]},
+    esbuild_pdf_worker:
+      {Esbuild, :install_and_run, [:shelf_pdf_worker, ~w(--sourcemap=inline --watch)]},
     tailwind: {Tailwind, :install_and_run, [:shelf_web, ~w(--watch)]}
   ]
 

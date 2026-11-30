@@ -50,6 +50,40 @@ const Hooks = {
   },
 }
 
+// The reader (foliate-js and pdf.js) is a script of its own, loaded when a book is opened.
+let readerScript = null
+function loadReader() {
+  readerScript ??= new Promise((resolve, reject) => {
+    if (window.ShelfReader) return resolve(window.ShelfReader)
+    const script = document.createElement("script")
+    script.src = "/assets/js/reader.js"
+    script.onload = () => resolve(window.ShelfReader)
+    script.onerror = () => reject(new Error("The reader could not be loaded."))
+    document.head.append(script)
+  })
+  return readerScript
+}
+
+Hooks.Reader = {
+  async mounted() {
+    try {
+      const {open} = await loadReader()
+      if (this.gone) return
+      this.reader = await open(this, this.el)
+    } catch (e) {
+      const note = document.createElement("p")
+      note.setAttribute("role", "alert")
+      note.className = "alert alert-error m-2"
+      note.textContent = e.message
+      this.el.append(note)
+    }
+  },
+  destroyed() {
+    this.gone = true
+    this.reader?.destroy()
+  },
+}
+
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},

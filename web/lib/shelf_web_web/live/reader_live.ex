@@ -142,6 +142,8 @@ defmodule ShelfWebWeb.ReaderLive do
                   phx-update="ignore"
                   data-format={@file["format"]}
                   data-file={@file["id"]}
+                  data-name={@file["name"]}
+                  data-citable={to_string(@book["citeKey"] != nil)}
                   data-url={"/files/#{URI.encode(@file["id"], &URI.char_unreserved?/1)}"}
                   data-progress={get_in(@file, ["progress", "locator"])}
                   data-annotations={JSON.encode!(@notes)}

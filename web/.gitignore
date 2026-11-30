@@ -35,3 +35,5 @@ shelf_web-*.tar
 npm-debug.log
 /assets/node_modules/
 
+# The data files of pdf.js, copied from node_modules (mix assets.pdfjs).
+/priv/static/pdfjs/

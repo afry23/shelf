@@ -85,11 +85,30 @@ defmodule ShelfWeb.MixProject do
   defp aliases do
     [
       setup: ["deps.get", "assets.setup", "assets.build"],
-      "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
-      "assets.build": ["compile", "tailwind shelf_web", "esbuild shelf_web"],
+      "assets.setup": [
+        "tailwind.install --if-missing",
+        "esbuild.install --if-missing",
+        "cmd --cd assets npm ci --no-audit --no-fund",
+        "assets.pdfjs"
+      ],
+      # The fonts, character maps, color profiles and decoders of pdf.js, served from /pdfjs/ (no network when reading).
+      "assets.pdfjs": [
+        "cmd mkdir -p priv/static/pdfjs",
+        "cmd cp -R assets/node_modules/pdfjs-dist/standard_fonts assets/node_modules/pdfjs-dist/cmaps assets/node_modules/pdfjs-dist/iccs assets/node_modules/pdfjs-dist/wasm priv/static/pdfjs/"
+      ],
+      "assets.build": [
+        "compile",
+        "tailwind shelf_web",
+        "esbuild shelf_web",
+        "esbuild shelf_reader",
+        "esbuild shelf_pdf_worker"
+      ],
       "assets.deploy": [
         "tailwind shelf_web --minify",
         "esbuild shelf_web --minify",
+        "esbuild shelf_reader --minify",
+        "esbuild shelf_pdf_worker --minify",
+        "assets.pdfjs",
         "phx.digest"
       ],
       precommit: ["compile --warnings-as-errors", "deps.unlock --unused", "format", "test"]
