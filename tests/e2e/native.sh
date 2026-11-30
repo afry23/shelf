@@ -289,6 +289,18 @@ code=0
 "$BIN" completion powershell > /dev/null 2> completion-err.txt || code=$?
 [ "$code" = 2 ]
 
+echo "== M25: rpc server (NDJSON on standard input and output, clean stdout, ends with its input)"
+# The server answers one line per request and ends when its input ends; nothing else is written to standard output.
+printf '%s\n' '{"id":1,"method":"status"}' '{"id":2,"method":"works.browse","params":{"limit":1}}' '{"id":3,"method":"nothing"}' \
+  | "$BIN" rpc --library library > rpc.txt 2> rpc-stderr.txt
+[ ! -s rpc-stderr.txt ]
+[ "$(wc -l < rpc.txt | tr -d ' ')" = 3 ]
+while IFS= read -r line; do case "$line" in '{"id":'*'}') ;; *) echo "stray rpc line: $line"; exit 1;; esac; done < rpc.txt
+sed -n 1p rpc.txt | grep -q '"result":{"protocol":1,'
+sed -n 2p rpc.txt | grep -q '"items":\['
+sed -n 3p rpc.txt | grep -q '"error":{"kind":"Invalid"'
+echo '{"id":1,"method":"status"}' | "$BIN" rpc --library library | grep -q '"protocol":1'
+
 if [ -n "${SHELF_E5_DIR:-}" ]; then
   echo "== M3: model, embeddings, semantic search"
   "$BIN" model install "$SHELF_E5_DIR" --library library | grep -q 'multilingual-e5-small'

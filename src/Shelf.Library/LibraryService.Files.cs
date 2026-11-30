@@ -175,7 +175,7 @@ public sealed partial class LibraryService
 /// <summary>A file received from outside, kept in a folder of its own until it is disposed.</summary>
 public sealed class ReceivedFile : IDisposable
 {
-    private readonly string _folder;
+    private readonly string? _folder;
 
     internal ReceivedFile(string folder, string path)
     {
@@ -183,10 +183,34 @@ public sealed class ReceivedFile : IDisposable
         Path = path;
     }
 
+    private ReceivedFile(string path)
+    {
+        Path = path;
+    }
+
     public string Path { get; }
+
+    /// <summary>
+    /// A file that the caller keeps: it is on disk already (the temp file of the web app), and disposing the result does not delete it.
+    /// </summary>
+    /// <exception cref="LibraryException">The path is not an absolute path of an existing file.</exception>
+    public static ReceivedFile FromPath(string path)
+    {
+        if (!System.IO.Path.IsPathRooted(path) || !File.Exists(path))
+        {
+            throw new LibraryException($"path must be the absolute path of an existing file: '{path}'");
+        }
+
+        return new ReceivedFile(path);
+    }
 
     public void Dispose()
     {
+        if (_folder is null)
+        {
+            return;
+        }
+
         try
         {
             Directory.Delete(_folder, recursive: true);
