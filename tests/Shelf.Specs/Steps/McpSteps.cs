@@ -17,7 +17,7 @@ namespace Shelf.Specs.Steps;
 /// over two pipes; the process scenarios start <c>shelf mcp</c> for real and read its raw standard output.
 /// </summary>
 [Binding]
-public sealed class McpSteps(ScenarioEnvironment environment, ConfigSteps workspace, WebSteps web) : IDisposable
+public sealed class McpSteps(ScenarioEnvironment environment, ConfigSteps workspace, McpHttpSteps web) : IDisposable
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 

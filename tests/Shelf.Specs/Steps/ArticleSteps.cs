@@ -9,7 +9,7 @@ namespace Shelf.Specs.Steps;
 
 /// <summary>Steps of the article features (F-ART-*): saved pages, a fake web, and the folder of an article.</summary>
 [Binding]
-public sealed class ArticleSteps(ConfigSteps workspace, BrowserSteps browser)
+public sealed class ArticleSteps(ConfigSteps workspace)
 {
     private const string Library = "library";
 
@@ -103,52 +103,6 @@ public sealed class ArticleSteps(ConfigSteps workspace, BrowserSteps browser)
     private string FolderOf(string title) => Path.GetDirectoryName(Directory.EnumerateFiles(LibraryRoot, SidecarStore.FileName, SearchOption.AllDirectories)
         .Where(f => !Path.GetRelativePath(LibraryRoot, f).StartsWith(".shelf", StringComparison.Ordinal))
         .Single(f => SidecarStore.Read(f).Title == title))!;
-
-    // ---- the reader ----
-
-    [When("I open the article {string} in the reader")]
-    public void WhenIOpenTheArticleInTheReader(string title) =>
-        browser.WhenIOpen($"/read/{SidecarOf(title).Id}~{LibraryArticles.ArticleFile}");
-
-    [Then("the reader shows {int} images")]
-    public void ThenTheReaderShowsImages(int count) =>
-        Assert.True(Poll(() => browser.Page.Locator(".article img").CountAsync().GetAwaiter().GetResult() == count), $"The reader does not show {count} images.");
-
-    [Then("every image of the reader comes from the library")]
-    public void ThenEveryImageComesFromTheLibrary()
-    {
-        var sources = browser.Page.Locator(".article img").EvaluateAllAsync<string[]>("images => images.map(i => i.getAttribute('src') ?? '')").GetAwaiter().GetResult();
-        Assert.NotEmpty(sources);
-        Assert.All(sources, s => Assert.StartsWith("/api/v1/files/", s, StringComparison.Ordinal));
-    }
-
-    [Then("the reader ran no script from the article")]
-    public void ThenTheReaderRanNoScript()
-    {
-        Assert.Equal(0, browser.Page.Locator(".article script").CountAsync().GetAwaiter().GetResult());
-        Assert.True(browser.Page.EvaluateAsync<bool>("() => window.pwned === undefined").GetAwaiter().GetResult());
-    }
-
-    [Then("the reader loaded no image from outside the library")]
-    public void ThenTheReaderLoadedNoRemoteImage() =>
-        Assert.Equal(0, browser.Page.Locator(".article img:not([src^='/api/v1/files/'])").CountAsync().GetAwaiter().GetResult());
-
-    private static bool Poll(Func<bool> condition)
-    {
-        for (var i = 0; i < 100; i++)
-        {
-            if (condition())
-            {
-                return true;
-            }
-
-            Thread.Sleep(100);
-        }
-
-        return condition();
-    }
-
-    // ---- assertions ----
 
     [Then("the work {string} has the site {string}")]
     public void ThenTheWorkHasTheSite(string title, string site) => Assert.Equal(site, Scalar("site", title));

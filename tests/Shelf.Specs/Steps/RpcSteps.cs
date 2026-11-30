@@ -49,6 +49,8 @@ public sealed class RpcSteps(ScenarioEnvironment environment, ConfigSteps worksp
             .FromVariables(name => environment.Variables.GetValueOrDefault(name), stdoutIsTerminal: false)
             .WithDirectories(workspace.WorkingDirectory, Path.Combine(workspace.WorkingDirectory, CliSteps.HomeFolder))
             .WithMcpStreams(_serverInput, _serverOutput)
+            .WithMetadataSources(environment.Online.Sources)
+            .WithConverter(environment.Converter)
             .WithCancellation(_stop.Token);
         if (environment.Models is { } models)
         {
@@ -64,6 +66,7 @@ public sealed class RpcSteps(ScenarioEnvironment environment, ConfigSteps worksp
         _server = Task.Run(() => ShelfApp.Run(["rpc", "--library", path], new StringWriter(), new StringWriter(), cli));
     }
 
+    [Given("I call rpc {string} with:")]
     [When("I call rpc {string} with:")]
     public void WhenICallRpcWith(string method, string parameters) => Send(method, Fill(parameters));
 
@@ -80,6 +83,7 @@ public sealed class RpcSteps(ScenarioEnvironment environment, ConfigSteps worksp
         Read();
     }
 
+    [Given("I remember the rpc result field {string} as {string}")]
     [When("I remember the rpc result field {string} as {string}")]
     [Then("I remember the rpc result field {string} as {string}")]
     public void WhenIRemember(string path, string name) =>
@@ -129,6 +133,15 @@ public sealed class RpcSteps(ScenarioEnvironment environment, ConfigSteps worksp
 
     [Then("the rpc result field {string} is {int}")]
     public void ThenFieldNumber(string path, int expected) => Assert.Equal(expected.ToString(System.Globalization.CultureInfo.InvariantCulture), Field(Result(), path)?.ToString());
+
+    [Then("the rpc result field {string} is null")]
+    public void ThenFieldNull(string path) => Assert.Null(Field(Result(), path));
+
+    [Then("the rpc result field {string} is not empty")]
+    public void ThenFieldNotEmpty(string path) => Assert.False(string.IsNullOrEmpty(Field(Result(), path)?.ToString()));
+
+    [Then("the rpc result field {string} is the number {float}")]
+    public void ThenFieldFloat(string path, double expected) => Assert.Equal(expected, Field(Result(), path)!.GetValue<double>());
 
     [Then("the rpc result field {string} is true")]
     public void ThenFieldTrue(string path) => Assert.Equal("true", Field(Result(), path)?.ToJsonString());

@@ -70,7 +70,7 @@ Feature: The rules of the MCP HTTP server
     Then the response status is 401
 
   Scenario: The token of the config is used when the command line has none
-    Given the global config file contains the line "web.token = 'from-config'"
+    Given the global config file contains the line "mcp.token = 'from-config'"
     And the MCP HTTP server is running on the library "library"
     When I send "POST /mcp" with the header "Authorization: Bearer from-config" and the JSON:
       """
@@ -84,7 +84,7 @@ Feature: The rules of the MCP HTTP server
     Then the response status is 401
 
   Scenario: The token of the command line wins over the config
-    Given the global config file contains the line "web.token = 'from-config'"
+    Given the global config file contains the line "mcp.token = 'from-config'"
     And the MCP HTTP server is running on the library "library" with the arguments "--token from-cli"
     When I send "POST /mcp" with the header "Authorization: Bearer from-config" and the JSON:
       """
@@ -147,7 +147,7 @@ Feature: The rules of the MCP HTTP server
 
   Scenario: A port that is in use is reported
     Given the MCP HTTP server is running on the library "library"
-    When I run shelf with the arguments "mcp --http --library library --port {port}" while the web server is running
+    When I run shelf with the arguments "mcp --http --library library --port {port}" while the MCP HTTP server is running
     Then the exit code is 1
     And standard error contains "already in use"
 
