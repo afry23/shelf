@@ -73,7 +73,7 @@ shelf undo                           # take the last conversion back
 
 ### In the web interface
 
-On the work page, the tab **Files** has a block **Make an EPUB** with the button **Convert to EPUB** (**Convert to EPUB again** if the work has an EPUB). It is shown only for a work with a PDF. The REST call is `POST /api/v1/works/{id}/convert` with the optional body `{"file": "<file ID>", "replace": true}`.
+On the work page, the tab **Files** has a block **Make an EPUB** with the button **Convert to EPUB** (**Convert to EPUB again** if the work has an EPUB). It is shown only for a work with a PDF. The rpc call is `works.convert` with `id` and the optional `file` (a file ID) and `replace: true`.
 
 The converter runs **on the machine of the web app** (in the container, inside it). That machine needs the tools and the config, not the browser's.
 
