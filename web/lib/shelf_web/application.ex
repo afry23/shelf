@@ -11,6 +11,8 @@ defmodule ShelfWeb.Application do
       ShelfWebWeb.Telemetry,
       {DNSCluster, query: Application.get_env(:shelf_web, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: ShelfWeb.PubSub},
+      {DynamicSupervisor, name: ShelfWeb.Jobs.Supervisor, strategy: :one_for_one},
+      {ShelfWeb.Jobs.Manager, history: settings.jobs.history},
       {ShelfWeb.Rpc,
        binary: settings.shelf.binary,
        library: settings.shelf.library,

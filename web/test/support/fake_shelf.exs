@@ -14,6 +14,17 @@
 #   works       (key "works": {id: work}) works.get, works.patch, works.setTags, readingList.add/remove over these
 #   dataset     [work, ...]: works.browse over these works (q filters, sort, order, offset, limit, facets)
 # `status` has a default (protocol 1).
+#
+# Started with another first argument than `rpc` it is a long run (`reindex`, `scan`, ...). The fixture "jobs" maps the
+# arguments before `--json` (e.g. "reindex --metadata-only") to:
+#   progress     [[phase, done, total], ...]  written to stderr as {"phase","done","total"}
+#   log          [text, ...]                  plain lines on stderr
+#   result       the object written to stdout
+#   delay_ms     wait after every line
+#   exit         the exit code (default 0)
+#   hang         true: wait for a signal after the lines
+#   ignore_term  true: SIGTERM does not stop it (only SIGKILL does)
+#   echo_args    true: the arguments are written as a plain line first
 
 defmodule Works do
   @methods ~w(works.create works.get works.patch works.setTags readingList.list readingList.add readingList.remove works.links works.link works.unlink works.merge works.delete works.addFile works.convert files.delete files.move files.split)
@@ -640,4 +651,33 @@ defmodule Fake do
   end
 end
 
-Fake.loop()
+defmodule Run do
+  def main(argv) do
+    fixtures = System.fetch_env!("FAKE_SHELF_FIXTURES") |> File.read!() |> JSON.decode!()
+    key = argv |> Enum.take_while(&(&1 != "--json")) |> Enum.join(" ")
+    spec = get_in(fixtures, ["jobs", key]) || %{}
+    delay = spec["delay_ms"] || 0
+
+    if spec["ignore_term"], do: :os.set_signal(:sigterm, :ignore)
+    if spec["echo_args"], do: IO.puts(:stderr, "args: " <> Enum.join(argv, " "))
+
+    for line <- spec["log"] || [] do
+      IO.puts(:stderr, line)
+      Process.sleep(delay)
+    end
+
+    for [phase, done, total] <- spec["progress"] || [] do
+      IO.puts(:stderr, JSON.encode!(%{"phase" => phase, "done" => done, "total" => total}))
+      Process.sleep(delay)
+    end
+
+    if spec["result"], do: IO.puts(JSON.encode!(spec["result"]))
+    if spec["hang"], do: Process.sleep(:infinity)
+    System.halt(spec["exit"] || 0)
+  end
+end
+
+case System.argv() do
+  ["rpc" | _] -> Fake.loop()
+  argv -> Run.main(argv)
+end

@@ -35,9 +35,31 @@ defmodule ShelfWeb.Rpc do
     }
   end
 
-  @doc "Calls a method. The wait for a free process and the answer share `timeout_ms`."
+  # The methods that change the library. While an exclusive job (reindex, scan, import) runs, they are refused.
+  @writes ~w(works.patch works.setTags works.bulkEdit works.delete works.merge works.link works.unlink
+    works.referencesFetch works.enrichApply works.convert works.fetch works.create works.addFile
+    readingList.add readingList.remove files.delete files.split files.move
+    annotations.add annotations.update annotations.delete
+    duplicates.keep duplicates.trash duplicates.ignore duplicates.ignoreProbable
+    tags.rename tags.merge savedSearches.save savedSearches.remove review.accept review.dismiss
+    organize.apply undo)
+
+  @doc "The methods that change the library."
+  def writes, do: @writes
+
+  @doc """
+  Calls a method. The wait for a free process and the answer share `timeout_ms`. A method that writes gets
+  `{:error, {:conflict, "<job> running"}}` while an exclusive job runs.
+  """
   @spec call(String.t(), map, keyword) :: result
   def call(method, params \\ %{}, opts \\ []) do
+    case method in @writes && ShelfWeb.Jobs.locked() do
+      label when is_binary(label) -> {:error, {:conflict, "#{label} running"}}
+      _ -> dispatch(method, params, opts)
+    end
+  end
+
+  defp dispatch(method, params, opts) do
     name =
       Keyword.get_lazy(opts, :name, fn ->
         Application.get_env(:shelf_web, :rpc_name, __MODULE__)
