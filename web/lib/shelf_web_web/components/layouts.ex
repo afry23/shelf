@@ -46,6 +46,9 @@ defmodule ShelfWebWeb.Layouts do
         <a href="/tags" class="link link-hover">Tags</a>
         <a href="/review" class="link link-hover">Review</a>
         <a href="/duplicates" class="link link-hover">Duplicates</a>
+        <a href="/organize" class="link link-hover">Organize</a>
+        <a href="/stats" class="link link-hover">Stats</a>
+        <a href="/doctor" class="link link-hover">Doctor</a>
       </nav>
       <form action="/search" method="get" role="search" class="flex-1 px-4">
         <input
