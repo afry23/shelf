@@ -30,7 +30,14 @@ defmodule ShelfWebWeb.LibraryLive do
        stored: %{view: nil, limit: nil},
        expanded: MapSet.new(),
        list: nil,
-       error: nil
+       error: nil,
+       select_mode: false,
+       selected: MapSet.new(),
+       bulk: nil,
+       bulk_error: nil,
+       notice: nil,
+       saved: [],
+       saved_error: nil
      )}
   end
 
@@ -48,7 +55,7 @@ defmodule ShelfWebWeb.LibraryLive do
         facet_sort: params["facetSort"] || ""
       )
 
-    {:noreply, load(socket)}
+    {:noreply, socket |> load() |> load_saved()}
   end
 
   # -- loading
@@ -81,10 +88,17 @@ defmodule ShelfWebWeb.LibraryLive do
     end
   end
 
-  defp error_text(kind, message) when kind in [:unavailable, :timeout],
-    do: "shelf is not reachable: #{message}"
+  # A saved search that cannot be read is no reason to hide the books: the list is just empty.
+  defp load_saved(socket) do
+    case Rpc.call("savedSearches.list", %{}) do
+      {:ok, %{"searches" => searches}} -> assign(socket, saved: searches)
+      _ -> assign(socket, saved: [])
+    end
+  end
 
-  defp error_text(_kind, message), do: message
+  defp error_text(kind, message), do: ShelfWeb.Format.error_text(kind, message)
+
+  defp saved_link(query), do: "/library?q=" <> URI.encode_www_form(query)
 
   # -- events
 
@@ -98,6 +112,119 @@ defmodule ShelfWebWeb.LibraryLive do
 
   def handle_event("remove", %{"token" => token}, socket),
     do: {:noreply, patch(socket, q: Query.remove(socket.assigns.q, token), offset: nil)}
+
+  # -- selection and bulk edit
+
+  def handle_event("select_mode", _params, socket) do
+    {:noreply,
+     assign(socket,
+       select_mode: not socket.assigns.select_mode,
+       selected: MapSet.new(),
+       bulk: nil,
+       bulk_error: nil
+     )}
+  end
+
+  def handle_event("pick", %{"id" => id}, socket) do
+    set = socket.assigns.selected
+    set = if id in set, do: MapSet.delete(set, id), else: MapSet.put(set, id)
+    {:noreply, assign(socket, selected: set, bulk: nil)}
+  end
+
+  def handle_event("pick_page", _params, socket) do
+    ids = for book <- socket.assigns.list["items"], do: book["id"]
+
+    {:noreply,
+     assign(socket, selected: MapSet.union(socket.assigns.selected, MapSet.new(ids)), bulk: nil)}
+  end
+
+  def handle_event("clear_selection", _params, socket),
+    do: {:noreply, assign(socket, selected: MapSet.new(), bulk: nil)}
+
+  def handle_event("bulk_open", _params, socket) do
+    if MapSet.size(socket.assigns.selected) == 0,
+      do: {:noreply, socket},
+      else:
+        {:noreply,
+         assign(socket, bulk: %{draft: %{}, preview: nil, params: nil}, bulk_error: nil)}
+  end
+
+  def handle_event("bulk_close", _params, socket),
+    do: {:noreply, assign(socket, bulk: nil, bulk_error: nil)}
+
+  def handle_event("bulk_change", params, %{assigns: %{bulk: bulk}} = socket) when bulk != nil,
+    do:
+      {:noreply,
+       assign(socket, bulk: %{bulk | draft: Map.drop(params, ["_target"]), preview: nil})}
+
+  def handle_event("bulk_preview", params, %{assigns: %{bulk: bulk}} = socket) when bulk != nil do
+    rpc_params = bulk_params(socket.assigns.selected, params, false)
+
+    case Rpc.call("works.bulkEdit", rpc_params) do
+      {:ok, result} ->
+        {:noreply,
+         assign(socket,
+           bulk: %{bulk | draft: params, preview: result, params: rpc_params},
+           bulk_error: nil
+         )}
+
+      {:error, {kind, message}} ->
+        {:noreply,
+         assign(socket, bulk: %{bulk | draft: params}, bulk_error: error_text(kind, message))}
+    end
+  end
+
+  def handle_event("bulk_apply", _params, %{assigns: %{bulk: %{params: params}}} = socket)
+      when params != nil do
+    case Rpc.call("works.bulkEdit", Map.put(params, "apply", true), timeout: 120_000) do
+      {:ok, result} ->
+        {:noreply,
+         socket
+         |> assign(
+           notice: "Changed #{plural(result["changed"], "book", "books")}. Undo with shelf undo.",
+           select_mode: false,
+           selected: MapSet.new(),
+           bulk: nil,
+           bulk_error: nil
+         )
+         |> load()}
+
+      {:error, {kind, message}} ->
+        {:noreply, assign(socket, bulk_error: error_text(kind, message))}
+    end
+  end
+
+  def handle_event("bulk_apply", _params, socket), do: {:noreply, socket}
+
+  # -- saved searches
+
+  def handle_event("save_search", %{"name" => name}, socket) do
+    name = String.trim(name)
+
+    case Rpc.call("savedSearches.save", %{"name" => name, "query" => socket.assigns.q}) do
+      {:ok, saved} ->
+        {:noreply,
+         socket
+         |> assign(notice: "Saved the search #{saved["name"]}.", saved_error: nil)
+         |> load_saved()}
+
+      {:error, {kind, message}} ->
+        {:noreply, assign(socket, saved_error: error_text(kind, message))}
+    end
+  end
+
+  def handle_event("remove_saved", %{"name" => name}, socket) do
+    case Rpc.call("savedSearches.remove", %{"name" => name}) do
+      {:ok, _} ->
+        {:noreply,
+         socket
+         |> assign(notice: "Removed the saved search #{name}.", saved_error: nil)
+         |> load_saved()}
+
+      {:error, {kind, message}} ->
+        {:noreply, assign(socket, saved_error: error_text(kind, message))}
+    end
+  end
 
   def handle_event("clear", _params, socket), do: {:noreply, patch(socket, q: nil, offset: nil)}
 
@@ -152,6 +279,29 @@ defmodule ShelfWebWeb.LibraryLive do
 
     {:noreply, socket |> assign(stored: stored) |> load()}
   end
+
+  # The change that the form describes, for the ticked works; the empty fields change nothing.
+  defp bulk_params(selected, form, apply) do
+    set =
+      for field <- ~w(readStatus language publisher year),
+          value = String.trim(form[field] || ""),
+          value != "",
+          into: %{},
+          do: {field, if(field == "year", do: int(value, value), else: value)}
+
+    %{"ids" => Enum.sort(selected), "apply" => apply}
+    |> put_unless_empty("set", set)
+    |> put_unless_empty("addTags", tag_list(form["addTags"]))
+    |> put_unless_empty("removeTags", tag_list(form["removeTags"]))
+  end
+
+  defp tag_list(nil), do: []
+
+  defp tag_list(text),
+    do: text |> String.split(",") |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+
+  defp put_unless_empty(map, _key, value) when value in [%{}, []], do: map
+  defp put_unless_empty(map, key, value), do: Map.put(map, key, value)
 
   # -- the address
 
@@ -273,10 +423,88 @@ defmodule ShelfWebWeb.LibraryLive do
               class={["btn btn-sm join-item", @view == v && "btn-active"]}
             >{label}</button>
           </div>
+          <button
+            type="button"
+            class={["btn btn-sm", @select_mode && "btn-active"]}
+            phx-click="select_mode"
+            aria-label="Select books"
+            aria-pressed={to_string(@select_mode)}
+          >
+            Select
+          </button>
         </div>
+
+        <p :if={@notice} role="status" class="border-l-4 border-primary bg-base-200 p-2">{@notice}</p>
+
+        <div :if={@select_mode} class="flex flex-wrap items-center gap-3">
+          <span>{MapSet.size(@selected)} selected</span>
+          <button type="button" class="btn btn-sm" phx-click="pick_page" aria-label="Select this page">
+            Select this page
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            phx-click="clear_selection"
+            aria-label="Clear selection"
+          >
+            Clear selection
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm btn-primary"
+            phx-click="bulk_open"
+            disabled={MapSet.size(@selected) == 0}
+            aria-label="Edit selection"
+          >
+            Edit selection
+          </button>
+        </div>
+
+        <.bulk_panel :if={@bulk} bulk={@bulk} count={MapSet.size(@selected)} error={@bulk_error} />
 
         <div class="grid gap-8 md:grid-cols-[15rem_minmax(0,1fr)]">
           <aside aria-label="Filters" class="space-y-5">
+            <section :if={@saved != [] || @q != ""} aria-label="Saved searches">
+              <h3 class="font-semibold">Saved searches</h3>
+              <p :if={@saved_error} role="alert" class="alert alert-error">{@saved_error}</p>
+              <ul :if={@saved != []} class="mt-1">
+                <li :for={item <- @saved} class="flex items-center justify-between gap-2">
+                  <a
+                    href={saved_link(item["query"])}
+                    title={item["query"]}
+                    aria-label={item["name"]}
+                    class="link"
+                  >
+                    {item["name"]}
+                  </a>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-xs"
+                    phx-click="remove_saved"
+                    phx-value-name={item["name"]}
+                    aria-label={"Remove saved search #{item["name"]}"}
+                  >
+                    ×
+                  </button>
+                </li>
+              </ul>
+              <form
+                :if={@q != ""}
+                id="save-search-form"
+                phx-submit="save_search"
+                class="mt-2 flex gap-2"
+              >
+                <input
+                  type="text"
+                  name="name"
+                  aria-label="Name of the search"
+                  placeholder="Name of the search"
+                  required
+                  class="input input-bordered input-sm w-full"
+                />
+                <button type="submit" class="btn btn-sm">Save search</button>
+              </form>
+            </section>
             <section :for={{key, label, field} <- @groups} :if={@list && @list["facets"][key] != []}>
               <div class="flex items-baseline justify-between gap-2">
                 <h3 class="font-semibold">{label}</h3>
@@ -368,7 +596,8 @@ defmodule ShelfWebWeb.LibraryLive do
               aria-label="Books"
               class="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-6"
             >
-              <li :for={book <- @list["items"]}>
+              <li :for={book <- @list["items"]} class="relative">
+                <.tick :if={@select_mode} book={book} selected={@selected} />
                 <a href={"/works/#{book["id"]}"} class="block space-y-1" aria-label={book["title"]}>
                   <.cover book={book} />
                   <span class="block font-semibold leading-tight">{book["title"]}</span>
@@ -383,7 +612,8 @@ defmodule ShelfWebWeb.LibraryLive do
               aria-label="Books"
               class="divide-y divide-base-300"
             >
-              <li :for={book <- @list["items"]}>
+              <li :for={book <- @list["items"]} class="relative">
+                <.tick :if={@select_mode} book={book} selected={@selected} />
                 <a
                   href={"/works/#{book["id"]}"}
                   aria-label={book["title"]}
@@ -413,6 +643,140 @@ defmodule ShelfWebWeb.LibraryLive do
         </div>
       </div>
     </Layouts.app>
+    """
+  end
+
+  attr :book, :map, required: true
+  attr :selected, :any, required: true
+
+  defp tick(assigns) do
+    ~H"""
+    <input
+      type="checkbox"
+      class="checkbox checkbox-primary absolute left-1 top-1 z-10 bg-base-100"
+      aria-label={"Select #{@book["title"]}"}
+      checked={@book["id"] in @selected}
+      phx-click="pick"
+      phx-value-id={@book["id"]}
+    />
+    """
+  end
+
+  attr :bulk, :map, required: true
+  attr :count, :integer, required: true
+  attr :error, :string, default: nil
+
+  defp bulk_panel(assigns) do
+    ~H"""
+    <section
+      id="bulk"
+      aria-label="Edit selection"
+      class="space-y-3 rounded border border-base-300 p-4"
+    >
+      <h2 class="text-lg font-semibold">Edit {plural(@count, "book", "books")}</h2>
+      <p class="text-sm opacity-70">
+        Empty fields change nothing. Tags are separated by commas. Changes are shown before they are made.
+      </p>
+      <form
+        id="bulk-form"
+        phx-change="bulk_change"
+        phx-submit="bulk_preview"
+        class="grid gap-3 sm:grid-cols-2"
+      >
+        <label class="grid gap-1">
+          Reading status
+          <select name="readStatus" class="select select-bordered select-sm">
+            <option value="">(keep)</option>
+            <option
+              :for={v <- ~w(unread reading read)}
+              value={v}
+              selected={@bulk.draft["readStatus"] == v}
+            >
+              {v}
+            </option>
+          </select>
+        </label>
+        <label class="grid gap-1">
+          Language
+          <input
+            type="text"
+            name="language"
+            value={@bulk.draft["language"]}
+            class="input input-bordered input-sm"
+          />
+        </label>
+        <label class="grid gap-1">
+          Publisher
+          <input
+            type="text"
+            name="publisher"
+            value={@bulk.draft["publisher"]}
+            class="input input-bordered input-sm"
+          />
+        </label>
+        <label class="grid gap-1">
+          Year
+          <input
+            type="text"
+            name="year"
+            value={@bulk.draft["year"]}
+            class="input input-bordered input-sm"
+          />
+        </label>
+        <label class="grid gap-1">
+          Add tags
+          <input
+            type="text"
+            name="addTags"
+            value={@bulk.draft["addTags"]}
+            class="input input-bordered input-sm"
+          />
+        </label>
+        <label class="grid gap-1">
+          Remove tags
+          <input
+            type="text"
+            name="removeTags"
+            value={@bulk.draft["removeTags"]}
+            class="input input-bordered input-sm"
+          />
+        </label>
+        <div class="flex gap-2 sm:col-span-2">
+          <button type="submit" class="btn btn-sm btn-primary">Preview changes</button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            phx-click="bulk_close"
+            aria-label="Cancel editing the selection"
+          >
+            Cancel
+          </button>
+        </div>
+      </form>
+      <p :if={@error} role="alert" class="alert alert-error">{@error}</p>
+      <div :if={@bulk.preview} class="space-y-2">
+        <p>
+          {@bulk.preview["changed"]} of {plural(@bulk.preview["matched"], "book", "books")} change
+        </p>
+        <ul class="text-sm">
+          <li :for={work <- @bulk.preview["works"]}>
+            <strong>{work["title"]}</strong>
+            <span :for={c <- work["changes"]} class="ml-2 opacity-80">
+              {c["field"]}: {c["from"] || "(none)"} → {c["to"] || "(none)"}
+            </span>
+          </li>
+        </ul>
+        <button
+          type="button"
+          class="btn btn-sm btn-primary"
+          phx-click="bulk_apply"
+          disabled={@bulk.preview["changed"] == 0}
+          aria-label={"Apply to #{plural(@bulk.preview["changed"], "book", "books")}"}
+        >
+          Apply to {plural(@bulk.preview["changed"], "book", "books")}
+        </button>
+      </div>
+    </section>
     """
   end
 

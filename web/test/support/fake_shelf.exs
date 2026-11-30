@@ -523,7 +523,10 @@ defmodule Fake do
   def answer(id, %{"cases" => cases}, params) do
     found =
       Enum.find(cases, fn c ->
-        Enum.all?(c["when"], fn {k, v} -> to_string(params[k]) == to_string(v) end)
+        Enum.all?(c["when"], fn
+          {k, v} when is_list(v) or is_map(v) -> params[k] == v
+          {k, v} -> to_string(params[k]) == to_string(v)
+        end)
       end)
 
     if found, do: answer(id, found, params), else: answer(id, nil, params)
