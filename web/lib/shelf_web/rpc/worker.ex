@@ -12,6 +12,8 @@ defmodule ShelfWeb.Rpc.Worker do
 
   @protocol 1
   @max_line 8 * 1024 * 1024
+  # The first answer may take long: a process that starts cold (the runtime, the index) is not a slow call.
+  @startup_ms 15_000
 
   def start(opts), do: GenServer.start(__MODULE__, opts)
 
@@ -70,7 +72,8 @@ defmodule ShelfWeb.Rpc.Worker do
 
   # The first request is `status`; its answer is read here so that a mismatch is seen at the start.
   defp handshake(state) do
-    {:noreply, send_request(state, "status", %{}, state.opts[:timeout], :handshake)}
+    {:noreply,
+     send_request(state, "status", %{}, max(state.opts[:timeout], @startup_ms), :handshake)}
   end
 
   @impl GenServer

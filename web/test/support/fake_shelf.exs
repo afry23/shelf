@@ -16,7 +16,7 @@
 # `status` has a default (protocol 1).
 
 defmodule Works do
-  @methods ~w(works.get works.patch works.setTags readingList.add readingList.remove works.links works.link works.unlink works.merge works.delete)
+  @methods ~w(works.get works.patch works.setTags readingList.add readingList.remove works.links works.link works.unlink works.merge works.delete works.addFile works.convert files.delete files.move files.split)
 
   def handles?(method, fixtures), do: method in @methods and is_map(fixtures["works"])
 
@@ -31,6 +31,9 @@ defmodule Works do
     end
   end
 
+  def call(id, "files." <> _ = method, params, fixtures),
+    do: file_call(id, method, params, store(fixtures))
+
   def call(id, method, params, fixtures) do
     works = store(fixtures)
     wid = params["id"]
@@ -42,6 +45,86 @@ defmodule Works do
       work ->
         run(id, method, work, params, works)
     end
+  end
+
+  # -- files (the ID of a file is "<work>~<name>")
+
+  defp file_call(id, method, params, works) do
+    fid = params["id"]
+
+    found =
+      Enum.find_value(works, fn {_, w} ->
+        case Enum.find(w["files"], &(&1["id"] == fid)) do
+          nil -> nil
+          f -> {w, f}
+        end
+      end)
+
+    case found do
+      nil -> error(id, "NotFound", "no file matches '#{fid}'")
+      {work, file} -> file_run(id, method, work, file, params, works)
+    end
+  end
+
+  defp take_file(works, work, file) do
+    rest = Enum.reject(work["files"], &(&1["id"] == file["id"]))
+
+    if rest == [],
+      do: {Map.delete(works, work["id"]), true},
+      else: {Map.put(works, work["id"], Map.put(work, "files", rest)), false}
+  end
+
+  defp file_run(id, "files.delete", work, file, _, works) do
+    {works, gone} = take_file(works, work, file)
+    Process.put(:works, works)
+
+    ok(id, %{
+      "work" => work["id"],
+      "trashed" => 1,
+      "files" => [file["name"]],
+      "workRemoved" => gone
+    })
+  end
+
+  defp file_run(id, "files.split", work, file, _, works),
+    do: file_run(id, "files.move", work, file, %{"new" => true}, works)
+
+  defp file_run(id, "files.move", work, file, params, works) do
+    {works, gone} = take_file(works, work, file)
+
+    {target, works} =
+      case params do
+        %{"new" => true} ->
+          nid = "NEW-" <> file["name"]
+
+          new = %{
+            "id" => nid,
+            "title" => file["name"],
+            "authors" => [],
+            "tags" => [],
+            "readStatus" => "unread",
+            "hasCover" => false,
+            "toc" => [],
+            "files" => [Map.put(file, "id", nid <> "~" <> file["name"])],
+            "readFile" => nid <> "~" <> file["name"]
+          }
+
+          {nid, Map.put(works, nid, new)}
+
+        %{"to" => to} ->
+          t = works[to]
+          moved = Map.put(file, "id", to <> "~" <> file["name"])
+          {to, Map.put(works, to, Map.put(t, "files", t["files"] ++ [moved]))}
+      end
+
+    Process.put(:works, works)
+
+    ok(id, %{
+      "work" => work["id"],
+      "target" => target,
+      "file" => file["name"],
+      "workRemoved" => gone
+    })
   end
 
   defp links_of(work, works) do
@@ -128,6 +211,68 @@ defmodule Works do
     end
   end
 
+  defp run(id, "works.addFile", work, %{"path" => path} = params, works) do
+    if File.exists?(path) do
+      name = Path.basename(path)
+      role = if params["role"] == "notes", do: "notes", else: "book"
+
+      new = %{
+        "id" => work["id"] <> "~" <> name,
+        "name" => name,
+        "format" => String.trim_leading(Path.extname(name), "."),
+        "sizeBytes" => File.stat!(path).size,
+        "pages" => nil,
+        "progress" => nil,
+        "role" => role
+      }
+
+      replaced = Enum.find(work["files"], &(&1["id"] == params["replace"]))
+      files = Enum.reject(work["files"], &(&1["id"] == params["replace"])) ++ [new]
+      Process.put(:added, [{path, params} | Process.get(:added, [])])
+      update_quiet(works, Map.put(work, "files", files))
+      ok(id, %{"work" => work["id"], "file" => name, "replaced" => replaced && replaced["name"]})
+    else
+      error(id, "Invalid", "the file #{path} does not exist")
+    end
+  end
+
+  defp run(id, "works.convert", work, params, works) do
+    pdfs = Enum.filter(work["files"], &(&1["format"] == "pdf" and &1["role"] == "book"))
+    source = Enum.find(pdfs, &(&1["id"] == params["file"])) || List.first(pdfs)
+    old = Enum.find(work["files"], &(&1["format"] == "epub" and &1["role"] == "book"))
+
+    cond do
+      source == nil ->
+        error(id, "Invalid", "the work has no PDF to convert")
+
+      old && params["replace"] != true ->
+        error(id, "Conflict", "the work has an EPUB already: replace it")
+
+      true ->
+        name = Path.rootname(source["name"]) <> ".epub"
+
+        new = %{
+          "id" => work["id"] <> "~" <> name,
+          "name" => name,
+          "format" => "epub",
+          "sizeBytes" => 1000,
+          "pages" => nil,
+          "progress" => nil,
+          "role" => "book"
+        }
+
+        files = Enum.reject(work["files"], &(old && &1["id"] == old["id"])) ++ [new]
+        update_quiet(works, Map.put(work, "files", files))
+
+        ok(id, %{
+          "work" => work["id"],
+          "source" => source["name"],
+          "file" => name,
+          "replaced" => old && old["name"]
+        })
+    end
+  end
+
   defp run(id, "works.delete", work, _, works) do
     Process.put(:works, Map.delete(works, work["id"]))
     names = Enum.map(work["files"], & &1["name"])
@@ -194,6 +339,8 @@ defmodule Works do
   end
 
   defp apply_field(key, v), do: {:ok, key, v}
+
+  defp update_quiet(works, work), do: save(works, work)
 
   defp update(id, works, work) do
     save(works, work)

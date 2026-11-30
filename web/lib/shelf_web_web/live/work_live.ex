@@ -23,6 +23,8 @@ defmodule ShelfWebWeb.WorkLive do
     {"isbn", "ISBN", false}
   ]
 
+  @book_extensions ~w(.epub .pdf .mobi .azw3 .cbz .txt .md)
+
   @impl true
   def mount(_params, _session, socket) do
     {:ok,
@@ -45,7 +47,23 @@ defmodule ShelfWebWeb.WorkLive do
        merge_found: nil,
        merge_candidate: nil,
        merge_done: nil,
-       deleting: false
+       deleting: false,
+       files_done: nil,
+       file_deleting: nil,
+       moving: nil,
+       move_found: nil,
+       add: %{},
+       convert_file: nil,
+       convert_busy: false,
+       online: nil,
+       online_overwrite: false,
+       online_pick: nil,
+       online_done: nil
+     )
+     |> allow_upload(:file,
+       accept: :any,
+       max_entries: 1,
+       max_file_size: 2_000_000_000
      )}
   end
 
@@ -299,6 +317,158 @@ defmodule ShelfWebWeb.WorkLive do
     end
   end
 
+  def handle_event("file_delete_ask", %{"id" => id}, socket),
+    do: {:noreply, assign(socket, file_deleting: id, moving: nil)}
+
+  def handle_event("file_delete_cancel", _params, socket),
+    do: {:noreply, assign(socket, file_deleting: nil)}
+
+  def handle_event("file_delete_confirm", _params, socket) do
+    file = Enum.find(socket.assigns.book["files"], &(&1["id"] == socket.assigns.file_deleting))
+
+    case Rpc.call("files.delete", %{"id" => file["id"]}) do
+      {:ok, %{"workRemoved" => true}} ->
+        {:noreply, push_navigate(socket, to: "/library")}
+
+      {:ok, _} ->
+        {:noreply,
+         socket
+         |> assign(
+           file_deleting: nil,
+           files_done: "Moved #{file["name"]} to the trash.",
+           action_error: nil
+         )
+         |> reload()}
+
+      {:error, {_, message}} ->
+        {:noreply, assign(socket, file_deleting: nil, action_error: message)}
+    end
+  end
+
+  def handle_event("move_start", %{"id" => id}, socket),
+    do: {:noreply, assign(socket, moving: id, move_found: nil, file_deleting: nil)}
+
+  def handle_event("move_cancel", _params, socket),
+    do: {:noreply, assign(socket, moving: nil, move_found: nil)}
+
+  def handle_event("move_query", %{"query" => query}, socket),
+    do: {:noreply, assign(socket, move_found: find_works(query, socket.assigns.id))}
+
+  def handle_event("move_to", %{"id" => target}, socket) do
+    file = Enum.find(socket.assigns.book["files"], &(&1["id"] == socket.assigns.moving))
+    to = Enum.find(socket.assigns.move_found || [], &(&1["id"] == target))
+
+    move(
+      socket,
+      file,
+      %{"id" => file["id"], "to" => target},
+      "Moved #{file["name"]} to #{to["title"]}."
+    )
+  end
+
+  def handle_event("move_new", _params, socket) do
+    file = Enum.find(socket.assigns.book["files"], &(&1["id"] == socket.assigns.moving))
+
+    move(
+      socket,
+      file,
+      %{"id" => file["id"], "new" => true},
+      "Made #{file["name"]} a work of its own."
+    )
+  end
+
+  def handle_event("add_change", params, socket) do
+    add = Map.take(params, ["replace", "notes", "carry"])
+    {:noreply, assign(socket, add: add)}
+  end
+
+  def handle_event("add_file", params, socket) do
+    add = Map.take(params, ["replace", "notes", "carry"])
+    socket = assign(socket, add: add)
+
+    results =
+      consume_uploaded_entries(socket, :file, fn %{path: path}, entry ->
+        {:ok, add_file(socket.assigns.id, path, entry.client_name, add)}
+      end)
+
+    case results do
+      [] ->
+        {:noreply, assign(socket, action_error: "Choose a file first.", files_done: nil)}
+
+      [{:ok, result}] ->
+        {:noreply,
+         socket |> assign(action_error: nil, files_done: added_text(result), add: %{}) |> reload()}
+
+      [{:error, message}] ->
+        {:noreply, assign(socket, action_error: message, files_done: nil)}
+    end
+  end
+
+  def handle_event("convert_pick", %{"file" => file}, socket),
+    do: {:noreply, assign(socket, convert_file: file)}
+
+  def handle_event("convert", _params, socket) do
+    book = socket.assigns.book
+    pdfs = pdf_files(book)
+    args = %{"id" => book["id"], "replace" => has_epub?(book)}
+
+    args =
+      if length(pdfs) > 1,
+        do: Map.put(args, "file", socket.assigns.convert_file || hd(pdfs)["id"]),
+        else: args
+
+    case Rpc.call("works.convert", args, timeout: 600_000) do
+      {:ok, out} ->
+        text =
+          if out["replaced"],
+            do:
+              "Converted #{out["source"]} to #{out["file"]} and moved the old #{out["replaced"]} to the trash.",
+            else: "Converted #{out["source"]} to #{out["file"]}."
+
+        {:noreply, socket |> assign(files_done: text, action_error: nil) |> reload()}
+
+      {:error, {_, message}} ->
+        {:noreply, assign(socket, action_error: message)}
+    end
+  end
+
+  def handle_event("online_start", _params, socket),
+    do:
+      {:noreply,
+       online(assign(socket, online_overwrite: false, online_pick: nil, online_done: nil))}
+
+  def handle_event("online_pick", %{"number" => n}, socket),
+    do: {:noreply, online(assign(socket, online_pick: String.to_integer(n)))}
+
+  def handle_event("online_overwrite", _params, socket),
+    do: {:noreply, online(assign(socket, online_overwrite: !socket.assigns.online_overwrite))}
+
+  def handle_event("online_cancel", _params, socket),
+    do: {:noreply, assign(socket, online: nil, online_pick: nil)}
+
+  def handle_event("online_apply", _params, socket) do
+    case Rpc.call("works.enrichApply", online_args(socket), timeout: 120_000) do
+      {:ok, out} ->
+        fields =
+          if out["fields"] == [], do: "nothing to change", else: Enum.join(out["fields"], ", ")
+
+        cover = if out["cover"], do: ". Cover saved as #{out["cover"]}", else: ""
+
+        {:noreply,
+         socket
+         |> assign(
+           online: nil,
+           online_pick: nil,
+           online_done: "Updated: #{fields}#{cover}",
+           action_error: nil
+         )
+         |> reload()}
+
+      {:error, {_, message}} ->
+        {:noreply, assign(socket, action_error: message)}
+    end
+  end
+
   def handle_event("tab", %{"tab" => tab}, socket),
     do: {:noreply, push_patch(socket, to: "/works/#{socket.assigns.id}?tab=#{tab}")}
 
@@ -312,6 +482,89 @@ defmodule ShelfWebWeb.WorkLive do
     case Rpc.call(method, params) do
       {:ok, _} -> socket |> assign(action_error: nil) |> reload()
       {:error, {_, message}} -> assign(socket, action_error: message)
+    end
+  end
+
+  # -- files, conversion, details from the internet
+
+  defp move(socket, file, args, done) do
+    case Rpc.call("files.move", args) do
+      {:ok, %{"workRemoved" => true, "target" => target}} ->
+        {:noreply, push_navigate(socket, to: "/works/#{target}")}
+
+      {:ok, _} ->
+        {:noreply,
+         socket
+         |> assign(moving: nil, move_found: nil, files_done: done, action_error: nil)
+         |> reload()}
+
+      {:error, {_, message}} ->
+        {:noreply, assign(socket, action_error: message, moving: nil) |> tap(fn _ -> file end)}
+    end
+  end
+
+  # The upload is a temp file of the web server; shelf gets its path and copies it. The file keeps its own name,
+  # because shelf takes the format from it. The copy is deleted afterwards.
+  defp add_file(id, path, client_name, add) do
+    dir = Path.join(System.tmp_dir!(), "shelf_web_upload_#{System.unique_integer([:positive])}")
+    File.mkdir_p!(dir)
+    copy = Path.join(dir, Path.basename(client_name))
+
+    try do
+      if String.downcase(Path.extname(client_name)) not in @book_extensions,
+        do:
+          throw(
+            {:refused, "#{client_name} is not a book file (#{Enum.join(@book_extensions, ", ")})"}
+          )
+
+      File.cp!(path, copy)
+      replace = blank_to_nil(add["replace"])
+
+      args = %{
+        "id" => id,
+        "path" => copy,
+        "role" => if(add["notes"] == "true" and replace == nil, do: "notes", else: "book")
+      }
+
+      args =
+        if replace,
+          do: Map.merge(args, %{"replace" => replace, "carryNotes" => add["carry"] == "true"}),
+          else: args
+
+      case Rpc.call("works.addFile", args, timeout: 300_000) do
+        {:ok, out} -> {:ok, out}
+        {:error, {_, message}} -> {:error, message}
+      end
+    catch
+      {:refused, message} -> {:error, message}
+    after
+      File.rm_rf(dir)
+    end
+  end
+
+  defp added_text(%{"replaced" => nil, "file" => file}), do: "Added #{file}."
+
+  defp added_text(%{"replaced" => old, "file" => file}),
+    do: "Added #{file} and moved #{old} to the trash."
+
+  defp pdf_files(book),
+    do: Enum.filter(book["files"], &(&1["format"] == "pdf" and &1["role"] == "book"))
+
+  defp has_epub?(book),
+    do: Enum.any?(book["files"], &(&1["format"] == "epub" and &1["role"] == "book"))
+
+  defp online_args(socket) do
+    args = %{"id" => socket.assigns.id, "overwrite" => socket.assigns.online_overwrite}
+
+    if socket.assigns.online_pick,
+      do: Map.put(args, "pick", socket.assigns.online_pick),
+      else: args
+  end
+
+  defp online(socket) do
+    case Rpc.call("works.enrich", online_args(socket), timeout: 120_000) do
+      {:ok, preview} -> assign(socket, online: preview, action_error: nil)
+      {:error, {_, message}} -> assign(socket, online: nil, action_error: message)
     end
   end
 
@@ -579,7 +832,90 @@ defmodule ShelfWebWeb.WorkLive do
               <.fact label="Work ID">{@book["id"]}</.fact>
             </dl>
             <button type="button" phx-click="edit" aria-label="Edit details" class="btn btn-sm">Edit details</button>
+            <button
+              :if={!@online}
+              type="button"
+              phx-click="online_start"
+              aria-label="Load details from the internet"
+              class="btn btn-sm"
+            >Load details from the internet</button>
           </div>
+
+          <section :if={@online || @online_done} class="space-y-2 rounded border border-base-300 p-3">
+            <h2 class="font-semibold">Details from the internet</h2>
+            <p :if={@online_done} role="status" class="alert">{@online_done}</p>
+            <div :if={@online && @online["candidates"] != []} class="space-y-2">
+              <p>{length(@online["candidates"])} books match. Which one is this?</p>
+              <ul aria-label="Matching books" class="space-y-1">
+                <li :for={c <- @online["candidates"]}>
+                  <span>{c["title"]}</span>
+                  <span class="opacity-70">{Format.author_line(c["authors"])}{if c["publisher"],
+                    do: ", #{c["publisher"]}"}{if c["year"], do: " (#{c["year"]})"}</span>
+                  <button
+                    type="button"
+                    class="btn btn-xs"
+                    phx-click="online_pick"
+                    phx-value-number={c["number"]}
+                    aria-label={"Use candidate #{c["number"]}"}
+                  >Use this one</button>
+                </li>
+              </ul>
+              <button
+                type="button"
+                class="btn btn-sm"
+                phx-click="online_cancel"
+                aria-label="Cancel online details"
+              >Cancel</button>
+            </div>
+            <div :if={@online && @online["candidates"] == []} class="space-y-2">
+              <p class="opacity-70">
+                Details from {@online["source"]} (matched by {@online["match"]})
+              </p>
+              <p :for={w <- @online["warnings"] || []} class="opacity-70">{w}</p>
+              <dl :if={@online["changes"] != []} class="grid grid-cols-[8rem_minmax(0,1fr)] gap-y-1">
+                <%= for change <- @online["changes"] do %>
+                  <dt class="opacity-70">
+                    {if change["field"] == "isbn", do: "ISBN", else: change["field"]}
+                  </dt>
+                  <dd>
+                    {if change["action"] == "overwrite",
+                      do: "#{change["before"]} → #{change["after"]}",
+                      else: change["after"]}
+                  </dd>
+                <% end %>
+              </dl>
+              <p :if={@online["changes"] == []}>Nothing to add.</p>
+              <p :if={@online["kept"] != []} class="opacity-70">
+                Kept: {Enum.map_join(
+                  @online["kept"],
+                  "; ",
+                  &"#{&1["field"]} #{&1["current"]} (online: #{&1["online"]})"
+                )}
+              </p>
+              <div class="flex gap-2">
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  phx-click="online_overwrite"
+                  aria-label="Overwrite details that are already set"
+                  aria-pressed={to_string(@online_overwrite)}
+                >Overwrite details that are already set</button>
+                <button
+                  :if={@online["changes"] != []}
+                  type="button"
+                  class="btn btn-sm btn-primary"
+                  phx-click="online_apply"
+                  aria-label="Take over"
+                >Take over</button>
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  phx-click="online_cancel"
+                  aria-label="Cancel online details"
+                >Cancel</button>
+              </div>
+            </div>
+          </section>
 
           <section>
             <h2 class="font-semibold">Tags</h2>
@@ -654,25 +990,220 @@ defmodule ShelfWebWeb.WorkLive do
                 </ol>
               </nav>
 
-              <ul :if={@active == "files"} aria-label="Files" class="divide-y divide-base-300">
-                <li :for={file <- @book["files"]} class="flex flex-wrap items-center gap-x-4 py-2">
-                  <span class="font-medium">{file["name"]}</span>
-                  <span class="opacity-70">{file["format"]}</span>
-                  <span class="opacity-70">{Format.bytes(file["sizeBytes"])}</span>
-                  <span :if={file["pages"]} class="opacity-70">{file["pages"]} pages</span>
-                  <a
-                    :if={file["role"] == "book"}
-                    href={Format.read_link(file["id"])}
-                    aria-label={"Read #{file["name"]}"}
-                    class="link"
-                  >Read</a>
-                  <a
-                    href={"/files/#{file["id"]}?download=true"}
-                    aria-label={"Download #{file["name"]}"}
-                    class="link"
-                  >Download</a>
-                </li>
-              </ul>
+              <div :if={@active == "files"} class="space-y-5">
+                <p :if={@files_done} role="status" class="alert">{@files_done}</p>
+                <table aria-label="Files" class="table">
+                  <thead>
+                    <tr>
+                      <th>Name</th><th>Format</th><th>Size</th><th>Pages</th><th>
+                        <span class="sr-only">Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <%= for file <- @book["files"] do %>
+                      <tr>
+                        <td>
+                          {file["name"]}<span :if={file["role"] == "notes"} class="opacity-70"> (notes file)</span>
+                        </td>
+                        <td>{file["format"]}</td>
+                        <td>{Format.bytes(file["sizeBytes"])}</td>
+                        <td>{if file["pages"], do: "#{file["pages"]} pages"}</td>
+                        <td class="space-x-2">
+                          <a
+                            :if={file["format"] in ["epub", "pdf", "md"]}
+                            href={Format.read_link(file["id"])}
+                            aria-label={"Read #{file["name"]}"}
+                            class="link"
+                          >Read</a>
+                          <a
+                            href={"/files/#{file["id"]}?download=true"}
+                            aria-label={"Download #{file["name"]}"}
+                            class="link"
+                          >Download</a>
+                          <button
+                            type="button"
+                            class="btn btn-xs"
+                            phx-click="move_start"
+                            phx-value-id={file["id"]}
+                            aria-label={"Move #{file["name"]}"}
+                          >Move</button>
+                          <button
+                            type="button"
+                            class="btn btn-xs"
+                            phx-click="file_delete_ask"
+                            phx-value-id={file["id"]}
+                            aria-label={"Delete #{file["name"]}"}
+                          >Delete</button>
+                        </td>
+                      </tr>
+                      <tr :if={@moving == file["id"]}>
+                        <td colspan="5" class="space-y-2">
+                          <p>
+                            Move {file["name"]} to which work? Reading position and notes go with it.{if length(
+                                                                                                           @book[
+                                                                                                             "files"
+                                                                                                           ]
+                                                                                                         ) ==
+                                                                                                           1,
+                                                                                                         do:
+                                                                                                           " It is the last file, so this book goes too."} shelf undo brings it back.
+                          </p>
+                          <form id="move-search" phx-change="move_query" phx-submit="move_query">
+                            <input
+                              type="search"
+                              name="query"
+                              aria-label="Find the work to move the file to"
+                              placeholder="Find a work"
+                              phx-debounce="200"
+                              autocomplete="off"
+                              class="input input-bordered input-sm"
+                            />
+                          </form>
+                          <p :if={@move_found == []} class="opacity-70">No other work found.</p>
+                          <ul
+                            :if={@move_found not in [nil, []]}
+                            aria-label="Works to move the file to"
+                          >
+                            <li :for={item <- @move_found}>
+                              <a href={"/works/#{item["id"]}"} aria-label={item["title"]} class="link">{item[
+                                "title"
+                              ]}</a>
+                              <span class="opacity-70">{Format.author_line(item["authors"])}{if item[
+                                                                                                  "year"
+                                                                                                ],
+                                                                                                do:
+                                                                                                  " (#{item["year"]})"}</span>
+                              <button
+                                type="button"
+                                class="btn btn-xs"
+                                phx-click="move_to"
+                                phx-value-id={item["id"]}
+                                aria-label={"Move here #{item["title"]}"}
+                              >Move here</button>
+                            </li>
+                          </ul>
+                          <button
+                            :if={length(@book["files"]) > 1}
+                            type="button"
+                            class="btn btn-sm"
+                            phx-click="move_new"
+                            aria-label="Make it a work of its own"
+                          >Make it a work of its own</button>
+                          <button
+                            type="button"
+                            class="btn btn-sm"
+                            phx-click="move_cancel"
+                            aria-label="Cancel move"
+                          >Cancel</button>
+                        </td>
+                      </tr>
+                      <tr :if={@file_deleting == file["id"]}>
+                        <td colspan="5" class="space-x-2">
+                          <span>Move {file["name"]} to the trash?{if length(@book["files"]) == 1,
+                            do: " It is the last file, so the book goes too."} shelf undo brings it back.</span>
+                          <button
+                            type="button"
+                            class="btn btn-sm btn-error"
+                            phx-click="file_delete_confirm"
+                            aria-label="Confirm delete file"
+                          >Confirm</button>
+                          <button
+                            type="button"
+                            class="btn btn-sm"
+                            phx-click="file_delete_cancel"
+                            aria-label="Cancel delete file"
+                          >Cancel</button>
+                        </td>
+                      </tr>
+                    <% end %>
+                  </tbody>
+                </table>
+
+                <section :if={pdf_files(@book) != []} class="space-y-2">
+                  <h3 class="font-semibold">Make an EPUB</h3>
+                  <p class="opacity-70">
+                    A reflowable EPUB of the PDF, for example for a Kindle. It is made by the converter that is set in the config (convert.command) and joins this work; shelf undo brings the old state back.
+                  </p>
+                  <form :if={length(pdf_files(@book)) > 1} id="convert-form" phx-change="convert_pick">
+                    <select
+                      name="file"
+                      aria-label="PDF to convert"
+                      class="select select-bordered select-sm"
+                    >
+                      <option
+                        :for={f <- pdf_files(@book)}
+                        value={f["id"]}
+                        selected={f["id"] == @convert_file}
+                      >
+                        {f["name"]}
+                      </option>
+                    </select>
+                  </form>
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    phx-click="convert"
+                    aria-label={
+                      if has_epub?(@book), do: "Convert to EPUB again", else: "Convert to EPUB"
+                    }
+                  >
+                    {if has_epub?(@book), do: "Convert to EPUB again", else: "Convert to EPUB"}
+                  </button>
+                </section>
+
+                <section class="space-y-2">
+                  <h3 class="font-semibold">Add a file</h3>
+                  <p class="opacity-70">
+                    A new version of this book, or another format. The file joins this work whatever its own metadata says.
+                  </p>
+                  <form id="add-form" phx-change="add_change" phx-submit="add_file" class="space-y-2">
+                    <.live_file_input upload={@uploads.file} aria-label="File to add" />
+                    <p :for={entry <- @uploads.file.entries} class="opacity-70">
+                      {entry.client_name}
+                    </p>
+                    <label class="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        name="notes"
+                        value="true"
+                        checked={@add["notes"] == "true"}
+                        disabled={blank_to_nil(@add["replace"]) != nil}
+                        aria-label="This is a notes file"
+                      />
+                      <span>This is a notes file</span>
+                    </label>
+                    <label class="flex items-center gap-2">
+                      <span>Replaces</span>
+                      <select
+                        name="replace"
+                        aria-label="Replaces"
+                        class="select select-bordered select-sm"
+                      >
+                        <option value="">nothing, keep all files</option>
+                        <option
+                          :for={f <- @book["files"]}
+                          value={f["id"]}
+                          selected={@add["replace"] == f["id"]}
+                        >
+                          {f["name"]}
+                        </option>
+                      </select>
+                    </label>
+                    <label :if={blank_to_nil(@add["replace"])} class="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        name="carry"
+                        value="true"
+                        checked={@add["carry"] == "true"}
+                        aria-label="Take over reading position and notes"
+                      />
+                      <span>Take over reading position and notes</span>
+                    </label>
+                    <button type="submit" class="btn btn-sm" aria-label="Add file">Add file</button>
+                  </form>
+                </section>
+              </div>
 
               <ul :if={@active == "similar"} aria-label="Similar books" class="space-y-1">
                 <li :for={item <- @similar}>

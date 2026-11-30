@@ -150,4 +150,16 @@ defmodule ShelfWeb.LiveSteps do
 
     assert Enum.join(shown, ", ") == labels
   end
+
+  defgiven ~r/^the library lists the sample books$/, _vars, _state do
+    ShelfWeb.ShelfFixtures.put_fixture("works.browse", %{
+      "dataset" => ShelfWeb.ShelfFixtures.sample_books()
+    })
+
+    :ok
+  end
+
+  defthen ~r/^I am sent to "(?<path>[^"]+)"$/, %{path: path}, %{view: view} do
+    assert_redirect(view, path)
+  end
 end

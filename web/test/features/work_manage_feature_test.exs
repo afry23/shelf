@@ -14,11 +14,6 @@ defmodule ShelfWeb.WorkManageFeatureTest do
     {:ok, %{view: nil}}
   end
 
-  defgiven ~r/^the library lists the sample books$/, _vars, _state do
-    put_fixture("works.browse", %{"dataset" => sample_books()})
-    :ok
-  end
-
   defgiven ~r/^the works "(?<a>[^"]+)" and "(?<b>[^"]+)" are linked$/, %{a: a, b: b}, _state do
     {:ok, _} = ShelfWeb.Rpc.call("works.link", %{"id" => a, "other" => b})
     :ok
@@ -103,10 +98,6 @@ defmodule ShelfWeb.WorkManageFeatureTest do
     assert page(view)
            |> LazyHTML.query("#note-#{id_of(title)} input[name=note]")
            |> LazyHTML.attribute("value") == [note]
-  end
-
-  defthen ~r/^I am sent to "(?<path>[^"]+)"$/, %{path: path}, %{view: view} do
-    assert_redirect(view, path)
   end
 
   defp id_of(title), do: Enum.find(sample_books(), &(&1["title"] == title))["id"]
