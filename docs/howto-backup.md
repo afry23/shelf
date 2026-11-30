@@ -11,7 +11,7 @@ Leave out:
 - `.shelf/index.db*`: shelf rebuilds it from the sidecars with `shelf reindex`.
 - `.shelf/journal/`: short-lived undo data.
 
-`shelf reindex` drops the embeddings; `shelf reindex --embeddings` fills them again (hours on a big library). If that matters to you, do not exclude `index.db*`, but stop `shelf serve` / `shelf mcp` before the backup so the database is consistent.
+`shelf reindex` drops the embeddings; `shelf reindex --embeddings` fills them again (hours on a big library). If that matters to you, do not exclude `index.db*`, but stop the web app (or its container) and `shelf mcp` before the backup so the database is consistent.
 
 ## 1. Prepare the Storage Box
 

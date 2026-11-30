@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted: `pdfjs-dist` 6.4.299 adopted; `foliate-js` 1.0.1 adopted **with a maintenance flag** and conditions (exact pin, a content security policy that blocks scripts, tests) |
+| **Status** | **Superseded by [ADR 0023](0023-web-ui-as-elixir-app.md)** (M25): the reader libraries (pdf.js, foliate-js) are used by the new app as JS hooks (`web/assets/js/reader`); the versions and the license notes stay valid. Original status: Accepted: `pdfjs-dist` 6.4.299 adopted; `foliate-js` 1.0.1 adopted **with a maintenance flag** and conditions (exact pin, a content security policy that blocks scripts, tests) |
 | **Date** | 2026-10-18 |
 | **Scope** | PRD F-RDR-1 (PDF.js), F-RDR-2 (foliate-js), 10.2 (rows "PDF reader", "EPUB reader"), ADR 0001 method for the two libraries that the UI ships to the browser |
 | **Roadmap** | M4 slice `m4-reader` |

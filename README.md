@@ -12,9 +12,9 @@ A fast, lean e-book manager for **one library** that stays sorted in a human-rea
 - Duplicate detection with preview and undo
 - Automatic organization by a configurable folder pattern
 - Several formats of one book (EPUB + PDF) are managed as **one work**
-- Three equal ways in: **CLI**, **MCP server** for AI assistants, **web UI** with built-in PDF and EPUB reader
+- Three equal ways in: **CLI**, **MCP server** for AI assistants, **web app** with built-in PDF and EPUB reader
 
-shelf ships as one self-contained Native AOT binary. No Python, no Docker, no vector database, no telemetry.
+shelf ships as one self-contained Native AOT binary (CLI, `shelf rpc` and the MCP server). The web app is a separate program that starts it; one container image holds both. No Python, no vector database, no telemetry.
 
 ## Why not Calibre?
 
@@ -42,11 +42,11 @@ dotnet publish src/Shelf.Cli/Shelf.Cli.csproj -c Release -r osx-arm64 -p:Publish
 
 ```sh
 docker compose run --rm --entrypoint /app/shelf shelf init /library   # once
-echo "SHELF_TOKEN=change-me" > .env
-SHELF_VERSION=$(git describe --tags) docker compose up -d --build   # SHELF_VERSION is shown in the web UI
+printf 'SHELF_WEB_TOKEN=%s\nSECRET_KEY_BASE=%s\n' "$(openssl rand -hex 16)" "$(openssl rand -base64 48)" > .env
+SHELF_VERSION=$(git describe --tags) docker compose up -d --build
 ```
 
-The container listens on `0.0.0.0`, so a token is mandatory. The compose file publishes the port on `127.0.0.1` only. The library folder must belong to UID 10001. See `compose.yaml` and `Dockerfile`.
+The web app listens on port 4000 on `0.0.0.0` in the container, so a token is mandatory. The compose file publishes the port on `127.0.0.1` only. The library folder must belong to UID 10001. See [docs/howto-docker.md](docs/howto-docker.md), `compose.yaml` and `Dockerfile`.
 
 ## Quick start
 
@@ -59,7 +59,7 @@ shelf search "event sourcing"               # full-text search
 shelf model install                         # once: download the embedding model
 shelf reindex --embeddings                  # build embeddings (hours on a big library, resumable)
 shelf semantic "books about event sourcing in distributed systems"
-shelf serve                                 # web UI on http://127.0.0.1:8420
+# the web app: see docs/web.md (or the container image); it needs shelf and your library folder
 ```
 
 shelf finds the library from the current folder (or a parent), from `--library`, or from `default_library` in the global config.
@@ -106,7 +106,7 @@ Notes:
 - `rm` is final. `shelf delete <work> [file]` moves the file to `.shelf/trash/` and `shelf undo` brings it back.
 - `shelf add <work> <file>` is safer than `cp`: it refuses a file with the same SHA-256 as one already in the library, and `--replace` keeps the old file in the trash.
 - Do not run `shelf scan` while you are still copying a large file into the library.
-- shelf does not watch the folder. A running `shelf serve` or `shelf mcp` sees changes only after a scan.
+- shelf does not watch the folder. The web app and a running `shelf mcp` see changes only after a scan.
 
 ## `scan` or `reindex`?
 
@@ -174,7 +174,7 @@ shelf similar <work-id>                                      # books like this o
 
 **Select or change the model** with `semantic.model` in a config file (default `multilingual-e5-small`). Vectors of different models cannot be compared. After a change, `shelf reindex --embeddings` warns and makes all embeddings again.
 
-**Cost:** The model uses about 1.3 GB of memory while loaded. A one-shot `shelf semantic` loads it on every start (about half a second). `shelf serve` and `shelf mcp` keep it loaded, so their queries answer in milliseconds. Embedding a big library on CPU takes hours (the reference library was estimated at about 2 hours).
+**Cost:** The model uses about 1.3 GB of memory while loaded. A one-shot `shelf semantic` loads it on every start (about half a second). `shelf mcp` keeps it loaded, so their queries answer in milliseconds. Embedding a big library on CPU takes hours (the reference library was estimated at about 2 hours).
 
 ## Configuration
 
@@ -205,10 +205,9 @@ Missing files are fine. Unknown keys produce a warning on stderr. Invalid values
 | `reader.preferred_format` | `epub` | both | Format the web reader opens (`epub` or `pdf`) |
 | `mcp.read_only` | `false` | both | Disable the MCP write tools |
 | `mcp.max_chars` | `20000` | both | Hard maximum for `read_passage` |
-| `web.port` | `8420` | global | Port of `shelf serve` |
-| `web.bind` | `127.0.0.1` | global | Address of `shelf serve` and `shelf mcp --http` |
-| `web.token` | none | global | Access token for web and MCP over HTTP |
-| `web.page_size` | `20` | global | Works per page in the library view of the web UI (1 to 100); the page size chosen in the UI and in the address takes precedence |
+| `mcp.port` | `8421` | global | Port of `shelf mcp --http` |
+| `mcp.bind` | `127.0.0.1` | global | Address of `shelf mcp --http` |
+| `mcp.token` | none | global | Access token of `shelf mcp --http` |
 | `default_library` | none | global | Library name used outside any library folder |
 | `[[libraries]]` | none | global | Named libraries (`name`, `path`) |
 
@@ -229,8 +228,8 @@ path = "/Users/me/Books"
 name = "work"
 path = "/Users/me/WorkBooks"
 
-[web]
-port = 8420
+[mcp]
+port = 8421
 ```
 
 `~/Books/.shelf/config.toml`:
@@ -253,7 +252,7 @@ read_only = true
 | `XDG_CONFIG_HOME` | Base folder of the global config |
 | `SHELF_LOG_LEVEL` | Minimum log level on stderr |
 | `NO_COLOR` | Turns off colored output |
-| `SHELF_TOKEN` | Access token in the Docker setup (`compose.yaml`) |
+| `SHELF_WEB_TOKEN`, `SECRET_KEY_BASE` | Access token and cookie key of the web app in the Docker setup (`compose.yaml`); the other settings of the app are in [docs/web.md](docs/web.md) |
 
 ## Commands
 
@@ -293,7 +292,7 @@ Every command supports `--json`. Commands that work on a library accept `--libra
 | `shelf notes` | Notes, highlights and bookmarks (`list`, `add`, `bookmark`, `rm`, `export`) |
 | `shelf covers` | Cover maintenance |
 | `shelf open <work-id> [--format pdf]` | Open with the default app |
-| `shelf serve [--port] [--bind] [--token]` | Web UI and REST API |
+| `shelf rpc` | NDJSON server on standard input and output, for the web app ([docs/rpc.md](docs/rpc.md)) |
 | `shelf mcp [--http] [--port] [--bind] [--token]` | MCP server (stdio, or Streamable HTTP at `/mcp`) |
 | `shelf stats` | Library statistics, also what was read: books finished per month, being read, read lately |
 | `shelf completion bash\|zsh\|fish` | Print a shell completion script |
@@ -310,7 +309,7 @@ shelf search 'author:kleppmann year:>2015 "stream processing"'
 
 ### Web UI
 
-`shelf serve` binds to `127.0.0.1:8420`. Any other address needs a token (`--token` or `web.token`). The UI is embedded in the binary; Node.js is not needed at runtime. Keyboard: `/` focuses search, `j`/`k` navigates, `Enter` opens.
+The web interface is a Phoenix LiveView app in `web/` ([docs/web.md](docs/web.md)). It reads the library only through `shelf rpc` and runs the long runs (reindex, embeddings, scan, covers, import) as jobs with progress and a stop button. It binds to `127.0.0.1:4000`; any other address needs a token (`SHELF_WEB_TOKEN`). Its settings (port, token, page size, pool size) are in its own `config.toml` (`/config/shelf-web/config.toml`). shelf no longer has `shelf serve`; the `web.*` keys of shelf's config were replaced and shelf warns when it finds one. Keyboard: `/` focuses search, `j`/`k` navigates, `Enter` opens.
 
 ### MCP server
 
@@ -346,7 +345,7 @@ Notes:
 
 Back up the whole library folder. That includes the books, the `book.json` and `annotations.json` sidecars, the covers, `.shelf/config.toml`, `.shelf/review.json` and `.shelf/trash/`. The trash holds files you may still want back with `shelf undo`. The sidecars are the source of truth: without them, tags, notes and reading progress are gone.
 
-You can leave out `.shelf/index.db*` (rebuild with `shelf reindex`) and `.shelf/journal/`. If you keep `index.db`, stop `shelf serve` and `shelf mcp` before the backup so the database is consistent.
+You can leave out `.shelf/index.db*` (rebuild with `shelf reindex`) and `.shelf/journal/`. If you keep `index.db`, stop the web app and `shelf mcp` before the backup so the database is consistent.
 
 ## Guides
 
@@ -378,16 +377,16 @@ Only once, to download the model (`shelf model install`). Offline: `shelf model 
 That is expected on thousands of books (CPU only). It runs in the background, can be interrupted, and resumes where it stopped.
 
 **Does shelf send data anywhere?**
-No telemetry. Network access happens only for the model download, for `shelf enrich` (ISBN, title and author of one work go to Open Library and Google Books; for a paper the DOI, arXiv ID, title and author go to Crossref and arXiv), for `shelf fetch` and "Add paper" in the web UI (the DOI or arXiv ID goes to Crossref, arXiv and, if `fetch.unpaywall_email` is set, to Unpaywall together with that address), and for `shelf import --from rclone:...` (done by your own `rclone`). Nothing else goes online, and these commands only when you run them.
+No telemetry. Network access happens only for the model download, for `shelf enrich` (ISBN, title and author of one work go to Open Library and Google Books; for a paper the DOI, arXiv ID, title and author go to Crossref and arXiv), for `shelf fetch` and "Add paper" in the web app (the DOI or arXiv ID goes to Crossref, arXiv and, if `fetch.unpaywall_email` is set, to Unpaywall together with that address), and for `shelf import --from rclone:...` (done by your own `rclone`). Nothing else goes online, and these commands only when you run them.
 
-**Can I make the web UI reachable from my network?**
-Yes: `shelf serve --bind 0.0.0.0 --token <secret>`. A token is required for every non-loopback address. Put a TLS reverse proxy in front for anything beyond a trusted LAN.
+**Can I make the web app reachable from my network?**
+Yes: set `SHELF_WEB_BIND=0.0.0.0` and `SHELF_WEB_TOKEN=<secret>` (in the container this is the default). A token is required for every non-loopback address. Put a TLS reverse proxy in front for anything beyond a trusted LAN.
 
-Behind nginx, uploads ("New work", "Add file") fail with `413 Request Entity Too Large` unless the body limit is raised; the default is 1 MB and shelf accepts up to 2 GiB:
+Behind nginx, uploads ("New work", "Add file") fail with `413 Request Entity Too Large` unless the body limit is raised; the default is 1 MB and the web app accepts up to 2 GiB:
 
 ```nginx
 location / {
-    proxy_pass http://127.0.0.1:8080;
+    proxy_pass http://127.0.0.1:4000;
     client_max_body_size 2g;
     proxy_request_buffering off;   # stream uploads instead of spooling them to disk
 }
@@ -411,7 +410,7 @@ EPUB and PDF are indexed by content. MOBI, AZW3, CBZ, TXT and MD are tracked as 
 ## Troubleshooting
 
 **`warning: <file>: unknown key '<key>'`**
-A key in a config file is not known to shelf: typo, wrong file, or a global-only key in a library config. `web.*`, `default_library` and `[[libraries]]` belong in the global config. Remove or fix the key; shelf keeps running.
+A key in a config file is not known to shelf: typo, wrong file, or a global-only key in a library config. `mcp.port`, `mcp.bind`, `mcp.token`, `default_library` and `[[libraries]]` belong in the global config. The keys `web.*` have moved to the config of the web app. Remove or fix the key; shelf keeps running.
 
 **`error:` about a config value at startup**
 A known key has the wrong type or an invalid value, for example `reader.preferred_format` other than `epub` or `pdf`. The message names the file and key.
@@ -419,8 +418,8 @@ A known key has the wrong type or an invalid value, for example `reader.preferre
 **shelf does not find my library**
 shelf looks in the current folder and its parents, then at `--library`, then at `default_library`. Run from inside the library, pass `--library <name|folder>`, or set `default_library` in the global config.
 
-**`shelf serve` or `shelf mcp --http` refuses to start**
-A non-loopback `--bind` needs a token. Pass `--token` or set `web.token`. An empty token counts as none. Ports must be between 0 and 65535.
+**`shelf mcp --http` or the web app refuses to start**
+A non-loopback `--bind` (`SHELF_WEB_BIND` for the app) needs a token. Pass `--token` or set `mcp.token` (`SHELF_WEB_TOKEN` for the app). An empty token counts as none. Ports must be between 0 and 65535.
 
 **Semantic search finds nothing**
 The model or the embeddings are missing. Run `shelf model install`, then `shelf reindex --embeddings`. Indexing is resumable.

@@ -75,7 +75,7 @@ shelf undo                           # take the last conversion back
 
 On the work page, the tab **Files** has a block **Make an EPUB** with the button **Convert to EPUB** (**Convert to EPUB again** if the work has an EPUB). It is shown only for a work with a PDF. The REST call is `POST /api/v1/works/{id}/convert` with the optional body `{"file": "<file ID>", "replace": true}`.
 
-The converter runs **on the machine of `shelf serve`**. That machine needs the tools and the config, not the browser's.
+The converter runs **on the machine of the web app** (in the container, inside it). That machine needs the tools and the config, not the browser's.
 
 ## 5. Read it on the Kindle
 
@@ -101,7 +101,7 @@ The weights of the marker models have their own license (free for personal use, 
 | Message | Cause and what to do |
 |---|---|
 | `no converter is configured; set convert.command …` | The key is missing. Add it (section 2). |
-| `<tool> was not found; install it or change convert.command` | The program of the command is not on your `PATH`, or the path is wrong. For `shelf serve`, check the `PATH` of the server. |
+| `<tool> was not found; install it or change convert.command` | The program of the command is not on your `PATH`, or the path is wrong. For the web app, check the `PATH` of the app (in the container, the converter must be inside the image or mounted). |
 | `<tool> failed (exit code N): …` | The converter itself failed. The text after the colon is its own message. Run the command by hand on the PDF to see more. |
 | `<tool> timed out after N s` | Too slow, often the first run (model download). Raise `convert.timeout`, run once by hand, try again. |
 | `<tool> wrote no output file` | The command exited with 0 but did not write `{output}`. Check that the script uses the second argument. |

@@ -516,7 +516,7 @@ Order: 1 → 2 → 3 → 4 → 5 → 6. Slice 7 can start after 3 and run in par
 
 **Goal:** shelf no longer serves a web UI. A Phoenix LiveView app in `web/` takes over every function of the old UI and of the CLI. It adds reindex and embeddings as async jobs that show their progress and can be cancelled, multi-edit of selected works, and a page size set in the config. One Docker image holds shelf and the app, and each reads its own `config.toml` from a volume.
 
-**Status:** planned; plan in [plan-m25-elixir-web.md](plan-m25-elixir-web.md).
+**Status:** done; plan in [plan-m25-elixir-web.md](plan-m25-elixir-web.md), decision in [ADR 0023](adr/0023-web-ui-as-elixir-app.md), how to run it in [web.md](web.md) and [howto-docker.md](howto-docker.md).
 
 | Area | Content | PRD |
 |---|---|---|
@@ -531,6 +531,8 @@ Order: 1 → 2 → 3 → 4 → 5 → 6. Slice 7 can start after 3 and run in par
 - The Cabbage features in `web/test/features` are green.
 - `tests/e2e/native.sh` passes, including the rpc section.
 - `docker compose up` passes the smoke test.
+
+**Result:** all exit criteria met on `osx-arm64`. `shelf rpc` (F-RPC), `--progress ndjson` with cancel and resume (F-JOB) and `edit --id` (F-BLK-3) are in shelf; the web app has every view of the old interface and the new ones (Doctor, Tools, Jobs, multi-select), the reader as JS hooks (EPUB, PDF, articles), the notes panel, and the keys of the lists. `shelf serve`, `Shelf.Web`, the Svelte UI, Node.js in the build and the Playwright features are removed; MCP over HTTP is `Shelf.Mcp.Http` with `mcp.port`, `mcp.bind` and `mcp.token`. Reqnroll: 3359 scenarios and tests green (30 skipped: no E5 model, `fish`, real converter); Cabbage: 337 scenarios and 4 tests green plus 3 scenarios against the real binary. The AOT publish has no warnings (38 MB). One image holds shelf and the app; it was built and booted on `arm64`. Not yet run: the new CI jobs `web` and `docker` on `linux-x64`, and the image on `amd64`. Known limits: the script of the reader is checked in a headless browser by hand, not in the suite; a page closed within 30 seconds of its last save posts its place by request (F-APP-18); the Elixir package `earmark` carries an advisory that the output scrubber covers (ADR 0023).
 
 ## 4. Backlog After 1.0
 

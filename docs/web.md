@@ -1,0 +1,69 @@
+# The web app
+
+The web interface of shelf is a separate program: a Phoenix LiveView app in `web/` (decision: [ADR 0023](adr/0023-web-ui-as-elixir-app.md), requirements: PRD chapter 8, `F-APP-*`). It has no database of its own. Everything it shows and changes goes through shelf: `shelf rpc` for the interactive calls ([rpc.md](rpc.md)), and processes of shelf for the long runs (jobs). The CLI, the MCP server and the app therefore follow the same rules, and `shelf undo` takes back what the app did.
+
+The easiest way to run it is the container image ([howto-docker.md](howto-docker.md)). This page is for running it from the sources and for the settings.
+
+## Run it from the sources
+
+You need Erlang/OTP 29, Elixir 1.20 and Node.js (only for `npm ci` of the reader libraries), and a `shelf` binary.
+
+```sh
+cd web
+mix setup                                   # deps, tailwind and esbuild, npm ci, the data of pdf.js, assets
+SHELF_BINARY=/path/to/shelf SHELF_LIBRARY=/path/to/library mix phx.server
+```
+
+The app listens on `http://127.0.0.1:4000`. In development the assets are rebuilt when a file changes. `mix assets.deploy` builds the minified assets and `mix release` builds the release that the image runs.
+
+## Settings
+
+The app reads `config.toml` from `/config/shelf-web/config.toml`, or from the file named by `SHELF_WEB_CONFIG` (it must exist then). Every key has an environment variable, and the variable wins over the file. A wrong value stops the start and every problem is named with its key.
+
+| Key | Environment | Default | Meaning |
+|---|---|---|---|
+| `server.port` | `SHELF_WEB_PORT`, `PORT` | `4000` | Port |
+| `server.bind` | `SHELF_WEB_BIND` | `127.0.0.1` | Address; anything that is not loopback needs a token |
+| `server.token` | `SHELF_WEB_TOKEN` | none | Access token |
+| `server.secret_key_base` | `SECRET_KEY_BASE` | none | Signs the session cookie; required in a release (`openssl rand -base64 48`) |
+| `shelf.binary` | `SHELF_BINARY` | `/app/shelf` | The shelf executable |
+| `shelf.library` | `SHELF_LIBRARY` | `/library` | The library folder |
+| `rpc.pool_size` | `SHELF_WEB_POOL_SIZE` | `2` | `shelf rpc` processes; each answers one request at a time |
+| `rpc.timeout_ms` | `SHELF_WEB_RPC_TIMEOUT_MS` | `30000` | Time for one call; a process that does not answer is killed |
+| `ui.page_size` | `SHELF_WEB_PAGE_SIZE` | `20` | Works per page in the library (1 to 100); the choice in the address and then the browser's choice win |
+| `ui.page_sizes` | – | `[20, 40, 60, 80, 100]` | The sizes that the page offers |
+| `jobs.history` | `SHELF_WEB_JOBS_HISTORY` | `50` | Finished jobs that are kept in memory |
+
+shelf has its own `config.toml` (`~/.config/shelf/config.toml`, in the image `/config/shelf/config.toml`); the settings of the library, such as the organize pattern or `reader.preferred_format`, stay there. The keys `web.*` of earlier versions of shelf are gone; shelf warns when it finds one.
+
+## Access
+
+Without a token the app binds to loopback only. With a token, send `?token=…` once (it sets a session cookie, kept as a digest), send `Authorization: Bearer …`, or use the login form. The token is compared in constant time. Put a TLS reverse proxy in front for anything beyond a trusted LAN; the app speaks plain HTTP.
+
+## What it does
+
+- **Library, Search, a book:** the views of the old interface, with the state in the address. Several books can be ticked and changed together with a preview.
+- **Reader:** EPUB (foliate-js), PDF (pdf.js) and articles (Markdown). The notes panel, the highlights, the bookmarks and the quotes are kept through shelf.
+- **Review, Duplicates, Organize, Tags, Reading list, Highlights, Statistics, Doctor.**
+- **Tools and Jobs:** reindex, scan, covers, embeddings, import and the install of the model run as jobs with progress and a stop button; reindex, scan and import lock the writes while they run. The trash, the cite keys, a BibTeX file and the download of all notes are on the Tools page.
+- **Keys:** `/` goes to the search field, `j` and `k` move through the books, `Enter` opens, `Escape` leaves.
+
+## Differences to the old interface
+
+- The tab of a book is `?tab=…` in the address, not `#…`.
+- The page size does not follow the number of columns of the grid.
+- Selecting several books, the Doctor page, the Tools page and the Jobs page are new.
+- There is no REST API and no OpenAPI document. The interface for programs is `shelf rpc` and MCP.
+
+## Tests
+
+The features of the app are Gherkin files in `web/test/features`, run with Cabbage:
+
+```sh
+cd web
+mix test                                    # the scenarios, with a fake `shelf rpc`
+SHELF_BINARY=/path/to/shelf mix test        # also the scenarios tagged @real_shelf
+mix format --check-formatted && mix compile --warnings-as-errors
+```
+
+Tags are the requirement and the milestone, for example `@F-APP-7 @M25`. Every scenario starts with a `Given`, because the Gherkin parser of Cabbage drops a first `When`; Cabbage also ignores `Background`, so a background is repeated in each scenario; a line that begins with `#` inside a doc string is read as a comment. The fake (`web/test/support/fake_shelf.exs`) answers from a fixtures file and keeps works and annotations in memory; it is also the program of the jobs in the tests. The script of the reader is not part of the suite: it is checked in a headless browser against a real library.

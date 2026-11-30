@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted (open points for the owner in "Open decisions") |
+| **Status** | **Superseded by [ADR 0023](0023-web-ui-as-elixir-app.md)** (M25): the measurements are those of the old web server; the performance targets of the app are in PRD 9.1. Original status: Accepted (open points for the owner in "Open decisions") |
 | **Date** | 2026-10-18 |
 | **Scope** | PRD 7.3 (web API), 9.1 (library view < 500 ms, idle RAM of `serve` < 200 MB), 9.2 (Native AOT), F-WEB-1 to F-WEB-4, F-RDR-1 to F-RDR-3, F-IMP-5, roadmap M4 exit criteria |
 | **Inputs** | [ADR 0007](0007-web-backend-aot.md), [ADR 0008](0008-combined-aot-binary.md), [ADR 0009](0009-frontend-toolchain-licenses-and-maintenance.md), [ADR 0010](0010-pdf-cover-rendering-aot.md), [ADR 0015](0015-ui-tests-with-playwright.md), [ADR 0016](0016-reader-libraries.md), [`docs/slices/m4-*.md`](../slices/m4-close.md), `tests/perf/measure.py` |

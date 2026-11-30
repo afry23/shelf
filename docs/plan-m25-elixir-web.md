@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Milestone** | M25 – Elixir web app |
-| **Status** | planned |
+| **Status** | done (see the result in the roadmap) |
 | **Date** | 2026-11-28 |
 | **Roadmap** | [roadmap.md, M25](roadmap.md#m25--elixir-web-app) |
 

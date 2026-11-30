@@ -214,7 +214,7 @@ Acceptance check (criterion 1, `Features/Grouping/Calibration.feature`): generat
 | F-SRC-7 | Title scope: `--title-only` searches only title and subtitle (words, phrases, prefixes, stemming; filters still apply). | S |
 | F-SRC-8 | **Saved searches:** a search can be kept under a name. `shelf searches add <name> <query…> [--replace]`, `shelf searches list [--json]`, `shelf searches rm <name>`. A name has letters, digits, `_`, `.` and `-` (at most 40, not case sensitive). The query is checked when it is saved; a saved search cannot use another one. They are stored in `.shelf/searches.json` (schema 1, source of truth like `review.json`; atomic writes; a reindex does not lose them). | S |
 | F-SRC-9 | A word `@name` in a query (outside quotation marks) stands for the saved query, together with the other words and filters of the query: `shelf search @ddd year:>=2020`. It works wherever a query is accepted: `shelf search`, `export`, `tag --query`, `notes export --query`, the library list over REST, `search_books`. A name that is not saved is an error. | S |
-| F-SRC-10 | REST: `GET /api/v1/saved-searches`, `PUT /api/v1/saved-searches/{name}` with `{ "query": … }` (saves or replaces), `DELETE /api/v1/saved-searches/{name}`. The sidebar of the library view lists the saved searches as links to the library with their query, offers to remove one and, while filters are set, to save them under a name. | S |
+| F-SRC-10 | rpc: `savedSearches.list`, `savedSearches.save` with `name` and `query` (saves or replaces), `savedSearches.remove` with `name`. The sidebar of the library view lists the saved searches as links to the library with their query, offers to remove one and, while filters are set, to save them under a name. | S |
 | F-SRC-11 | MCP: the read-only tool `list_saved_searches`; `search_books` takes `@name`. | S |
 
 ### 6.7 Semantic Search
@@ -258,10 +258,10 @@ A work is a **book** (default) or a **paper**. Papers are identified by DOI or a
 | F-PAP-5 | Export as BibTeX, CSL-JSON and RIS for one work or for the result of a query: `shelf export --format bibtex [query]`; in the web interface a download on the work page ("Cite as", `GET /api/v1/works/{id}/citation?format=`) and in the library view ("Export citations" for the filter shown, `GET /api/v1/citations?format=&query=`); MCP tool `export_citations` (`query`, `format`, `id`; always offered, it only reads). `shelf export` gives a work without a cite key one first; the web interface and MCP write nothing and leave such a work out (response headers `X-Shelf-Works` and `X-Shelf-Skipped`, field `skipped`), `shelf citekeys` gives the keys. | M |
 | F-PAP-6 | `shelf import-bib <file>` reads BibTeX (entries in braces or parentheses, values in braces, quotes, numbers or `@string` macros, LaTeX accents) and assigns the entries to existing works by DOI, then arXiv ID, then exact normalized title + author surname. A preview unless `--apply`. It fills empty fields (authors, year, venue, publisher, volume, issue, pages, DOI, arXiv ID, ISBN, abstract, keywords) and the cite key; a differing value stays unless `--overwrite` (with `--apply`). The title is never changed. A cite key that is not valid or belongs to another work is not used and reported. Entries without a work, or with several, are listed. Nothing goes online. | S |
 | F-PAP-7 | Search filters `type:paper`, `doi:`, `arxiv:`, `venue:`; the abstract is part of the full-text index and of the work-level embedding. | M |
-| F-PAP-8 | `shelf fetch <doi or arXiv ID>` and "Add paper" in the library view of the web interface (REST `POST /api/v1/works/fetch`) load the metadata (F-PAP-3) and the open-access PDF and create the work. All usual spellings are accepted (`1706.03762`, `arXiv:1706.03762v5`, `https://arxiv.org/abs/…`, `10.48550/arXiv.…`, `doi:…`, `https://doi.org/…`). The PDF comes from arXiv first; for a DOI, [Unpaywall](https://unpaywall.org) is asked next for a legal free copy (the best location first, at most three tries, only a file that really is a PDF counts). Unpaywall asks for an e-mail address with every request, so it is used only if `fetch.unpaywall_email` is set (global or library config); without it the error names the key. A paper without a free PDF creates nothing. A paper that is in the library already (same DOI or arXiv ID) is not loaded again. Only on explicit command. (`shelf add` stays what it is, F-GRP-7.) | S |
+| F-PAP-8 | `shelf fetch <doi or arXiv ID>` and "Add paper" in the library view of the web app (rpc `works.fetch`) load the metadata (F-PAP-3) and the open-access PDF and create the work. All usual spellings are accepted (`1706.03762`, `arXiv:1706.03762v5`, `https://arxiv.org/abs/…`, `10.48550/arXiv.…`, `doi:…`, `https://doi.org/…`). The PDF comes from arXiv first; for a DOI, [Unpaywall](https://unpaywall.org) is asked next for a legal free copy (the best location first, at most three tries, only a file that really is a PDF counts). Unpaywall asks for an e-mail address with every request, so it is used only if `fetch.unpaywall_email` is set (global or library config); without it the error names the key. A paper without a free PDF creates nothing. A paper that is in the library already (same DOI or arXiv ID) is not loaded again. Only on explicit command. (`shelf add` stays what it is, F-GRP-7.) | S |
 | F-PAP-9 | In the grouping cascade (F-GRP-1) DOI and arXiv ID (without the version) come first. Versions of an arXiv paper are one work; a preprint and its published version are two works marked "related" (F-GRP-5). | S |
 | F-PAP-10 | `shelf organize` names a paper by its own pattern, `organize.paper_pattern` in the config or `--paper-pattern` (default `papers/{year}/{cite_key}/{cite_key}.{ext}`); `organize.pattern` and `--pattern` stay the pattern of books. The new placeholder `{cite_key}` is the cite key of the work, the title if there is none; it works in both patterns. A paper without a year goes straight to `papers/<cite key>`. | S |
-| F-PAP-11 | `shelf refs fetch <work> [--apply]` and "Load references from Crossref" on the work page (REST `POST /api/v1/works/{id}/references/fetch`) ask Crossref for the **reference list** of a paper by its DOI. Without `--apply` nothing is written; with it the list replaces the old one in `references.json` next to `book.json` (source of truth, ADR 0019; `schema` of `book.json` stays 1) and is mirrored in the index. An entry has a DOI, a title, a year, an author or the text of the citation. Only on this command: import, scan and reindex never ask. | S |
+| F-PAP-11 | `shelf refs fetch <work> [--apply]` and "Load references from Crossref" on the work page (rpc `works.referencesFetch`) ask Crossref for the **reference list** of a paper by its DOI. Without `--apply` nothing is written; with it the list replaces the old one in `references.json` next to `book.json` (source of truth, ADR 0019; `schema` of `book.json` stays 1) and is mirrored in the index. An entry has a DOI, a title, a year, an author or the text of the citation. Only on this command: import, scan and reindex never ask. | S |
 | F-PAP-12 | The references of a paper show which of the cited works are in the library (matched by DOI, whatever its case), and a paper shows the works of the library that cite it. Available as `shelf refs list <work>`, `GET /api/v1/works/{id}/references`, the tab "References" on the work page and the read-only MCP tool `get_references`. Nobody is asked. | S |
 
 ### 6.10 Web Articles
@@ -290,7 +290,7 @@ The reading list holds the works (books, papers and articles) a person wants to 
 | F-RLS-2 | When the reading status of a work becomes `read`, the work leaves the reading list by itself, whatever the way the status was set (`shelf edit --status`, REST, MCP, web interface) and when a merge produces a read work. The status `reading` keeps the work on the list. Setting a work back to `unread` does not put it on the list again. | M |
 | F-RLS-3 | `shelf readlist add <work>…`, `shelf readlist rm <work>…` and `shelf readlist show` (oldest first, `--json`). | M |
 | F-RLS-4 | The search filter `readinglist:yes` / `readinglist:no` selects works on or off the list. The list is part of the index (mirrored from `book.json`) and `shelf reindex` restores it from the sidecars. | M |
-| F-RLS-5 | REST: `GET /api/v1/reading-list`, `PUT /api/v1/works/{id}/reading-list` (put on the list), `DELETE /api/v1/works/{id}/reading-list` (take off). A work shows `readingListAt` in its details. | M |
+| F-RLS-5 | rpc: `readingList.list`, `readingList.add` (put on the list), `readingList.remove` (take off). A work shows `readingListAt` in its details. | M |
 | F-RLS-6 | MCP: the read-only tool `get_reading_list` and the write tools `add_to_reading_list` and `remove_from_reading_list`. With `mcp.read_only` the write tools are not offered. | M |
 | F-RLS-7 | Web interface: the view "Reading list" (menu entry, `/reading-list`) lists the works oldest first with a button to take a work off and one to mark it as read (the work then leaves the list). The work page has a button to put the work on the list or take it off. | M |
 
@@ -314,7 +314,7 @@ A **notes file** is a PDF or TXT file that belongs to a work but is not a book: 
 |---|---|---|
 | F-BLK-1 | `shelf edit --query "<search>" [--query …] <options>` changes many works at once instead of one work. The query is the one of `shelf search` (also `@name`, F-SRC-9). Several `--query` are joined by **OR**: a work that any of them finds is changed, once; words and filters inside one query are joined by AND. Without `--apply` the change is only shown per work (`field: old -> new`; works that have the values already are left out); `--apply` writes it. `--json` gives the same. | S |
 | F-BLK-2 | A bulk edit may set `--author`, `--year`, `--language`, `--publisher`, `--series`, `--edition`, `--rating`, `--status` (`""` removes an optional field) and add or remove tags with `--add-tag` and `--remove-tag`. What must be unique or personal per work is refused with `--query`: `--title`, `--subtitle`, `--isbn`, `--cite-key`, `--description`, `--series-index`, `--tag` (replace all) and the related-work options. Every new sidecar is checked first; one that is refused changes nothing. The change is one journal entry, so `shelf undo` takes back all of it. | S |
-| F-BLK-3 | REST `POST /api/v1/works/bulk-edit` with `{ "queries": [...], "set": { "language": "en" }, "addTags": [...], "removeTags": [...], "apply": false }` answers with the works found and the changes (`applied`, `matched`, `changed`, `works[].changes[]` with `field`, `from`, `to`); `apply` defaults to false. Same rules as F-BLK-2 (`set` uses the field names of `book.json`, e.g. `readStatus`). Not offered via MCP. | S |
+| F-BLK-3 | rpc `works.bulkEdit` takes `ids` (the works that a person ticked in the web app), or `queries` (joined by OR), or both, with `set` (the field names of `book.json`, e.g. `readStatus`), `addTags`, `removeTags` and `apply` (default false: only the works found and the changes are answered: `applied`, `matched`, `changed`, `works[].changes[]` with `field`, `from`, `to`). Same rules as F-BLK-2, one journal entry. `shelf edit --id <work> [--id …]` does the same on the command line. Not offered via MCP. | S |
 
 ### 6.14 Health Check
 
@@ -322,7 +322,7 @@ A **notes file** is a PDF or TXT file that belongs to a work but is not a book: 
 |---|---|---|
 | F-DOC-1 | `shelf doctor [--strict] [--json]` checks the library and changes nothing. Each check ends `ok`, `note` (could be better), `warning` (needs attention) or `error` (data is broken) and names the first five works or files concerned and the command that fixes it. Exit code 1 if there is an error, with `--strict` also for a warning. | S |
 | F-DOC-2 | The checks: `index` (usable), `sidecars` (every `book.json` and `annotations.json` valid), `files` (every file named in a sidecar exists), `index-sync` (the works in the folders and in the index are the same), `metadata` (works without year or language), `covers`, `cite-keys` (papers), `links` (links to works that do not exist), `text` (files that cannot be read, have no text layer or are not read yet), `review` (entries in the review queue), `duplicates` (identical files), `embeddings` (only if semantic search is set up), `searches` (saved searches that do not parse). Without a usable index the checks that need it say so and the others still run. | S |
-| F-DOC-3 | REST `GET /api/v1/doctor` answers with the same report as JSON (`works`, `errors`, `warnings`, `notes`, `checks[]` with `id`, `status`, `summary`, `count`, `examples[]`, `hint`). A problem of the library is part of the report, not an error of the request. Not offered via MCP. | S |
+| F-DOC-3 | rpc `doctor` answers with the same report as JSON (`works`, `errors`, `warnings`, `notes`, `checks[]` with `id`, `status`, `summary`, `count`, `examples[]`, `hint`). A problem of the library is part of the report, not an error of the request. Not offered via MCP. | S |
 
 ### 6.15 Links Between Works
 
@@ -334,7 +334,7 @@ A person can link works by hand: same topic, a sequel, a rebuttal, the paper beh
 | F-LNK-2 | `shelf link <work> <other> [--note <text>] [--other-note <text>]` creates the link (on an existing link it replaces the notes that are given), `shelf unlink <work> <other>` removes it from both works, `shelf links <work>` lists the links of a work with the note of its side (`--json`). Linking twice changes nothing but the notes. A reference that names no work or several works is an error. `shelf show` has a section "Links". | M |
 | F-LNK-3 | The links are part of the index (mirrored from `book.json`) and `shelf reindex` restores them from the sidecars. The search filter `linked:<work>` (ID, start of an ID, or cite key) selects the works that are linked with that work; `has:links` / `-has:links` selects works with or without links. | M |
 | F-LNK-4 | When works are merged, the links of the source move to the target (without a link to the target itself and without duplicates). When a work is deleted, the links to it are removed from the other works. A link to a work that does not exist (for example after a hand edit) is ignored when shown and reported by `shelf doctor` (check `links`). | M |
-| F-LNK-5 | REST: `GET /api/v1/works/{id}/links`, `PUT /api/v1/works/{id}/links/{other}` (`{"note": …, "otherNote": …}`; creates the link or replaces the notes), `DELETE /api/v1/works/{id}/links/{other}`. A link shows the other work (ID, title, authors, year, kind) and the note of the side of `{id}`. | M |
+| F-LNK-5 | rpc: `works.links`, `works.link` with `id`, `other`, `note` and `otherNote` (creates the link or replaces the notes), `works.unlink`. A link shows the other work (ID, title, authors, year, kind) and the note of the side of `{id}`. | M |
 | F-LNK-6 | MCP: the read-only tool `get_links` and the write tools `link_works` and `unlink_works`. With `mcp.read_only` the write tools are not offered. | S |
 | F-LNK-7 | Web interface: the work page has the tab "Links" (always shown, right after "Similar books", or after "Files" without it): the linked works with their notes (a click opens the work), a button to remove a link, a field to edit the note, and a form that searches the library by title and links the chosen work with an optional note. | S |
 
@@ -387,7 +387,7 @@ shelf review                              Review uncertain assignments
 shelf organize [--apply] [--pattern ...]  Organize by pattern
 shelf undo                                Revert the last organize, tag or dupes run
 shelf open <work-id> [--format pdf]       Open with default app
-shelf serve [--port 8420]                 Start web UI + API
+shelf rpc                                 NDJSON server for the web app (standard input and output)
 shelf mcp [--http]                        MCP server (stdio, optionally HTTP)
 shelf stats                               Statistics
 ```
@@ -427,34 +427,64 @@ Requirements for the MCP server:
 - Write tools can be disabled via configuration (`mcp.read_only = true`; the config keys use snake case). The hard maximum of `read_passage` is `mcp.max_chars`.
 - Destructive operations (delete, move) are **not** offered via MCP.
 
-### 7.3 Web API
+### 7.3 rpc interface
 
-- REST/JSON under `/api/v1/…`. Feature parity with the CLI applies for read operations, tagging, metadata editing, duplicate review, merging works, and adding, moving and creating (F-GRP-7 to F-GRP-9; a file is uploaded as the body of the request, its name in `?name=`).
-- Files are served via `/api/v1/files/{id}`, with HTTP range requests for large PDFs. The images of an article are served via `/api/v1/files/{id}/assets/{name}` (only from the `images/` folder next to the file).
-- `GET /api/v1/reading-list` and `PUT`/`DELETE /api/v1/works/{id}/reading-list` manage the reading list (F-RLS-5).
-- An OpenAPI specification is generated automatically.
+- `shelf rpc` is a long-running process that speaks NDJSON on standard input and output: one request `{"id","method","params"}` per line, one answer `{"id","result"}` or `{"id","error":{"kind","message"}}` per line. It is the interface of the web app for every interactive call; `docs/rpc.md` lists the methods and the error kinds (`NotFound`, `Conflict`, `Failed`, `Invalid`, `Index`). `status` answers the protocol version.
+- Feature parity with the CLI applies for reading, tagging, metadata editing, duplicate review, merging works, and adding, moving, creating and converting files (F-GRP-7 to F-GRP-9). An upload is not part of the protocol: the app keeps the file in a temp file and passes its absolute path to `works.create` or `works.addFile`; shelf copies it.
+- Files are not sent over rpc. `files.resolve` answers a path inside the library, and the app serves the file itself, with HTTP range requests for large PDFs and an ETag. The images of an article come from `files.resolveAsset` (only from the `images/` folder next to the file).
+- Writes go through one gate and keep their order; every write is a journal entry that `shelf undo` takes back, as on the command line.
+- Long runs are not rpc calls (F-JOB-1): the app starts them as processes of their own.
+- Until M25 shelf served a REST API under `/api/v1` and the web interface (`shelf serve`). Both are gone; the web app is a separate program (chapter 8). The MCP server stays in shelf, over stdio and over HTTP (7.2).
 
-## 8. Web Interface and Reader
+#### Progress of long runs
+
+| ID | Requirement | Prio |
+|---|---|---|
+| F-RPC-1 | `shelf rpc [--library <dir>]` serves the protocol above on standard input and output, one request at a time, and ends when its input ends. Nothing but answers is written to standard output. | M |
+| F-RPC-2 | Every method that reads or writes the library is an rpc method with the same rules as its CLI command (the table in `docs/rpc.md`). A request that cannot be met is an error with a kind and a message meant to be shown; the process goes on. | M |
+| F-RPC-3 | The writes of the rpc server are journaled like the CLI's: `undo` reverts the last one. | M |
+| F-JOB-1 | The global option `--progress ndjson` makes `reindex`, `reindex --embeddings`, `scan`, `covers`, `import` and `model install` write one JSON line `{"phase","done","total"}` to standard error (at most one per phase every 200 ms; the first and the last of a phase always come). Without it nothing is written. | M |
+| F-JOB-2 | A reindex, a scan or an import that is stopped (SIGTERM, Ctrl-C) rolls its transaction back or keeps what is consistent, ends with a non-zero code and says `interrupted: true` in its JSON; the embeddings resume where they stopped. | M |
+| F-JOB-3 | The web app starts these runs as jobs (chapter 8): one process per job, progress and a time left, a button to stop (SIGTERM, then SIGKILL), a history in memory, and locks: reindex, scan and import are exclusive and make the rpc writes answer "<job> running". | M |
+
+## 8. Web App and Reader
+
+The web interface is a Phoenix LiveView app in `web/` (ADR 0023). It reads the library only through `shelf rpc` and the long runs of shelf; it has no database of its own. `docs/web.md` describes how to run and configure it.
 
 ### 8.1 General
 
 | ID | Requirement | Prio |
 |---|---|---|
-| F-WEB-1 | Started via `shelf serve`. By default, it binds only to `127.0.0.1`. | M |
-| F-WEB-2 | If bound to other interfaces, an access token (`--token` or configuration) is mandatory. | M |
-| F-WEB-3 | The UI is embedded into the binary as static assets. No Node.js at runtime. | M |
-| F-WEB-4 | Responsive for desktop and tablet, light and dark mode. | M |
-| F-WEB-5 | Keyboard control: `/` focuses the search, `j`/`k` navigates, `Enter` opens. | S |
-| F-WEB-6 | The library view is paged: the number of pages is shown, a page can be opened directly, and the number of works per page (20, 40, 60, 80 or 100) can be chosen. Page and page size are part of the address. The size the view starts with is `web.page_size` of the global config (1 to 100, default 20). | M |
-| F-WEB-7 | The filter panel of the library view also has **series** and **type** (book or paper), with counts like the other facets, and the query language has the filter `series:` (the whole name of a series, ignoring case; a series written in two cases is one facet value). | S |
-| F-WEB-8 | In the grid of the library view, every book shows its year of publication below the author. A book without a year shows none. | S |
-| F-WEB-9 | In the filter panel of the library view, the values of the facets tags, authors, publishers, languages and years can be sorted per group by name (A-Z, Z-A) or by the number of works (high to low, low to high). The order is applied before the list is cut at 50 values and is kept in the address. Without a choice, the order is as before. | S |
+| F-APP-1 | The app reads its own `config.toml` (`/config/shelf-web/config.toml`, or the file named by `SHELF_WEB_CONFIG`); every key has an environment variable that wins over the file. It binds to `127.0.0.1:4000` by default. | M |
+| F-APP-2 | An address that is not loopback needs a token (`server.token`, `SHELF_WEB_TOKEN`); the app refuses to start without one. The token comes as `?token=`, as a bearer token or from a login form, is kept as a digest in the session cookie and compared in constant time. | M |
+| F-APP-3 | Files of the library (books, covers, article images) go out from the app with HTTP ranges (206, 416) and an ETag (304); the path comes from shelf and must lie inside the library. `?download=true` sends an attachment. | M |
+| F-APP-4 | The app talks to shelf through a pool of `shelf rpc` processes (`rpc.pool_size`, `rpc.timeout_ms`); a process that hangs is killed and a new one starts; a mismatch of `protocol` is reported at the start. | M |
+| F-APP-5 | The library view (grid or list, facets with their order, filter chips, sort, paging, page size) keeps its state in the address. The page size comes from `[ui] page_size` (1 to 100, default 20); the choice of a person (address, then the browser) wins. | M |
+| F-APP-6 | Search (full text, semantic, hybrid; books or passages; everything or titles only) with the state in the address; a search field in every page. | M |
+| F-APP-7 | The page of a book: details, status, rating, reading list, tags with suggestions, editing, and the tabs Description, Contents, Files, Similar books, Links, Highlights and notes, Manage. The open tab is in the address (`?tab=`). | M |
+| F-APP-8 | Manage on the page of a book: links to other works, merging another work in, delete, export (Markdown, citations). | M |
+| F-APP-9 | Files on the page of a book: add or replace a file (an upload goes through a temp file), move to another work or into a work of its own, delete, convert a PDF to EPUB, load details from the internet with a preview. | M |
+| F-APP-10 | Reading list and Tags: the oldest first, mark as read, remove; the tag tree with rename and merge. | S |
+| F-APP-11 | Select books in the library and change them together with a preview (F-BLK-3); saved searches (F-SRC-8) in the filter panel. | S |
+| F-APP-12 | New work from a file, with title, author, year and kind; add a paper by DOI or arXiv ID (F-PAP-8). | S |
+| F-APP-13 | Review (merge into a book only after a second click) and Duplicates (identical files, different files of one book, probable pairs; keep, trash, split and merge only after a second click). | S |
+| F-APP-14 | Organize with a preview and undo, Statistics (F-STA-3), the health check Doctor (F-DOC-3). | S |
+| F-APP-15 | Tools: start reindex, scan, covers, embeddings, import (a path on the server) and the install of the model as jobs; empty the trash after a second click; make cite keys; take over a BibTeX file with a preview; download the notes of all works. | S |
+| F-APP-16 | The reader (8.3) and the notes panel next to it; the notes are kept through shelf. | M |
+| F-APP-17 | The tab Highlights and notes on the page of a book and the page Highlights (F-ANN-10, F-ANN-9). | S |
+| F-APP-18 | The place of the reader is also posted in a request that survives the page (CSRF token and access token), because the socket may be gone when a page is closed. | S |
+| F-APP-19 | Responsive for desktop and tablet, light and dark mode. | M |
+| F-APP-20 | Keyboard control: `/` focuses the search, `j`/`k` moves through the books and results, `Enter` opens, `Escape` leaves. | S |
+| F-APP-21 | The facets series and type, the year in the grid and the order of the facet values (F-SRC-6 and the filter `series:`) behave as before the app; they are part of the library view. | S |
+| F-APP-22 | One container image holds shelf and the app; the library and the configuration are volumes (`docs/howto-docker.md`). | M |
 
 ### 8.2 Views
 
+The views of the table below are the pages of the app (F-APP-5 to F-APP-17). Until M25 the requirements F-WEB-1 to F-WEB-9 described the old interface of `shelf serve`; the app has taken them over: F-WEB-6 is F-APP-5, F-WEB-7 to F-WEB-9 are F-APP-21, F-WEB-5 is F-APP-20, F-WEB-4 is F-APP-19.
+
 | View | Content | Prio |
 |---|---|---|
-| **Library** | Grid (covers, with title, author and year; F-WEB-8) or list; faceted filters for tags, author, publisher, language, year, format, reading status, series, type (F-WEB-7); sorting; paging with page numbers and a page size (F-WEB-6) | M |
+| **Library** | Grid (covers, with title, author and year; F-APP-21) or list; faceted filters for tags, author, publisher, language, year, format, reading status, series, type (F-APP-21); sorting; paging with page numbers and a page size (F-APP-5) | M |
 | **Search** | One search field with a Full text / Semantic / Hybrid toggle and an Everything / Titles only scope toggle; hits with snippet and jump into the reader at the location | M |
 | **Work details** | Metadata (editable), formats, tags, similar books, merge another work into this one (F-GRP-4), add a file or a new version (F-GRP-7), move a file to another work (F-GRP-8), delete a file or the work (F-DUP-7), load details from the internet with preview and "Take over" (F-IMP-6), "Read" and "Download" buttons | M |
 | **Tags** | Tag tree, rename/merge via UI | S |
@@ -473,9 +503,9 @@ Requirements for the MCP server:
 | F-RDR-5 | If a work has multiple formats, the preferred format for the reader is configurable (default: EPUB). | S |
 | F-RDR-6 | Bookmarks: a person sets a bookmark at the place of the reader (a PDF page or an EPUB position), with an optional label, and removes it again. A place has at most one bookmark. Bookmarks are kept in `annotations.json` as an annotation of the kind `bookmark`, are listed in the reader and on the work page, and are available as `shelf notes bookmark`, in the Markdown export and as the MCP tool `add_bookmark` (not with `mcp.read_only`). | S |
 | F-RDR-7 | Page layout of the EPUB reader: a person chooses to read in pages or in one continuous scroll, with one page or two pages side by side, and the width of the text column (narrow, medium, wide). The choice applies at once, keeps the place in the book and does not change the book file. | S |
-| F-STA-1 | Setting a work to **read** (web interface, `shelf edit --status read`, REST, an edit by MCP-free paths alike) records the date in `book.json` as `finishedAt` (UTC, to the second; `schema` stays 1). A work that is read already keeps its date; leaving read takes the date away; a merge keeps the later date. Works that were read before this field have no date. | S |
-| F-STA-2 | `shelf stats`, `GET /api/v1/stats` and the read-only MCP tool `get_stats` also tell what was read: the works set to read per month, how many are read without a date, the works being read and the works a reader last moved in (each newest first, at most 10, with the day). Counted from the index; nothing is asked online. | S |
-| F-STA-3 | The web interface has a view **Statistics** (`/stats`, in the main navigation): the works finished per month as bars (from the first to the last month with a work, months without one as 0, at most the latest 24), the works being read and the works read lately, each linking to the work, and a note on works read without a date. A library without anything read says what to do. | S |
+| F-STA-1 | Setting a work to **read** (web app, `shelf edit --status read`, rpc, an edit by MCP-free paths alike) records the date in `book.json` as `finishedAt` (UTC, to the second; `schema` stays 1). A work that is read already keeps its date; leaving read takes the date away; a merge keeps the later date. Works that were read before this field have no date. | S |
+| F-STA-2 | `shelf stats`, the rpc method `stats` and the read-only MCP tool `get_stats` also tell what was read: the works set to read per month, how many are read without a date, the works being read and the works a reader last moved in (each newest first, at most 10, with the day). Counted from the index; nothing is asked online. | S |
+| F-STA-3 | The web app has a view **Statistics** (`/stats`, in the main navigation): the works finished per month as bars (from the first to the last month with a work, months without one as 0, at most the latest 24), the works being read and the works read lately, each linking to the work, and a note on works read without a date. A library without anything read says what to do. | S |
 | F-ANN-1 | In the reader a person selects text and creates a **highlight** with a color. Highlights are drawn again when the file is opened. EPUB first, PDF second. | S |
 | F-ANN-2 | A highlight or a whole file can carry a **note in Markdown**. A note without a place in the text (a note for the file) is possible. | S |
 | F-ANN-3 | Highlights and notes are stored in `annotations.json` next to `book.json` (source of truth, same atomic writes). The index mirrors them and `shelf reindex` restores the mirror. They move with the work on organize, merge and split. | S |
@@ -502,13 +532,13 @@ Reference: 10,000 works, approx. 15,000 files, Apple M-series or a current x64 l
 | Incremental scan without changes | < 3 s |
 | Initial indexing of metadata + full text | < 15 min |
 | Initial indexing of embeddings (CPU) | Background job; goal < 6 h, resumable at any time |
-| Web UI: load library view | < 500 ms |
-| Idle RAM (`serve`) | < 200 MB |
+| Web app: load library view | < 500 ms (the first list is one rpc call, `works.browse`) |
+| Idle RAM (`shelf rpc` of the web app) | < 200 MB per process |
 
 ### 9.2 Platform and Operation
 
 - Self-contained single-file binaries for `osx-arm64` and `linux-x64`. `osx-x64` and `linux-arm64` are not supported.
-- CLI, MCP server, and web host ship as **one** binary (decision Q2). Native AOT is the goal; if a required library is not AOT-compatible, ReadyToRun is the fallback.
+- CLI, `shelf rpc`, and the MCP server (stdio and HTTP) ship as **one** binary (decision Q2); the web app is a second program that starts it (one container image holds both, F-APP-22). Native AOT is the goal; if a required library is not AOT-compatible, ReadyToRun is the fallback.
 - No external services (no Python, no Docker, no vector DB) at runtime.
 - The embedding model is downloaded once on first need and stored in `.shelf/models/`. Offline installation is possible via `shelf model install <path>`.
 - Configuration: `~/.config/shelf/config.toml` (XDG) for global, `<root>/.shelf/config.toml` per library.
@@ -556,8 +586,9 @@ src/
   Shelf.Organize/      Pattern engine, journal, undo
   Shelf.Cli/           Entry point, commands
   Shelf.Mcp/           MCP tools
-  Shelf.Web/           ASP.NET Core Minimal APIs, embedded UI
-  Shelf.Web.Ui/        Frontend (build time), PDF.js, foliate-js
+  Shelf.Rpc/           `shelf rpc`: NDJSON methods for the web app
+  Shelf.Mcp.Http/      MCP over Streamable HTTP (ASP.NET Core Minimal APIs)
+web/                   The web app (Phoenix LiveView): lib/, assets/ (readers), test/features (Cabbage)
 tests/
   Shelf.Specs/         BDD feature files (Reqnroll) and step definitions
   Shelf.*.Tests/       Unit tests
@@ -579,8 +610,9 @@ The candidates must be checked for license and maintenance status before the pro
 | Vector search | sqlite-vec (native extension, shipped per platform) |
 | Embeddings | Microsoft.ML.OnnxRuntime + tokenizer (Microsoft.ML.Tokenizers) |
 | MCP | Official ModelContextProtocol C# SDK |
-| Web backend | ASP.NET Core Minimal APIs |
-| Web frontend | Svelte 5 + Vite + TypeScript as a single-page application against the REST API (decision Q1). Node.js is a build-time dependency only; the build output is embedded into the binary (F-WEB-3) |
+| MCP over HTTP | ASP.NET Core Minimal APIs (`Shelf.Mcp.Http`, only `/mcp`) |
+| rpc | NDJSON on standard input and output (`Shelf.Rpc`, `docs/rpc.md`) |
+| Web app | Elixir, Phoenix 1.8 and LiveView 1.2 in `web/` (ADR 0023): one process pool of `shelf rpc`, jobs as ports; the readers are JS hooks (foliate-js, pdf.js); Tailwind and daisyUI. Node.js only for `npm ci` of the reader libraries at image build (F-APP-22) |
 | PDF reader | PDF.js (Apache 2.0) |
 | EPUB reader | foliate-js (MIT) |
 | Logging | Microsoft.Extensions.Logging, output to stderr (important for MCP stdio) |
@@ -673,13 +705,13 @@ work_refs(work_id, position, doi, title, year, author, unstructured) -- mirrored
 
 | # | Question | Decision |
 |---|---|---|
-| Q2 | One binary or two? | **One binary** for CLI, MCP server, and web host. |
+| Q2 | One binary or two? | **One binary** for CLI, rpc server and MCP server. Since M25 the web host is not part of it: the web app is a separate program that starts this binary (ADR 0023). |
 | Q3 | Embedding model | Start with **multilingual-e5-small**. The model stays replaceable (F-SEM-8); bge-m3 can be evaluated later. |
 | Q4 | Work ID | **ULID**, generated once on import and stored in `book.json`. It never changes. |
 | Q5 | Annotations/highlights | **Added after 1.0** (F-ANN-1 to F-ANN-6): a separate sidecar `annotations.json` per work, mirrored in the index; EPUB before PDF; notes in Markdown. See [ADR 0018](adr/0018-annotations.md). |
 | Q6 | Sync scenario | **No sync.** A library is used on one machine only. |
 | Q7 | Scanned PDFs without a text layer | **Ignore.** Such files are tracked with metadata only; no OCR. This holds for notes files (F-NOTEF-3) too: handwriting in a PDF without a text layer is kept and shown, not searched. |
-| Q1 | Frontend technology | **Svelte** (Svelte 5 + Vite + TypeScript, single-page application without SvelteKit), decided 2026-10-17 by the project owner. It replaces the earlier choice htmx + RazorSlices (RazorSlices: pre-1.0, single maintainer, Native AOT claim unverified). The server only provides JSON under `/api/v1`, files and the embedded static UI. The UI is built at build time and embedded as static assets (F-WEB-3); Node.js is needed for the build and for UI development, not at runtime. Razor Pages/MVC stay excluded (not Native AOT-compatible, Q2). |
+| Q1 | Frontend technology | **Phoenix LiveView** since M25 (ADR 0023, decided 2026-11 by the project owner). Before: Svelte 5 + Vite + TypeScript against a REST API embedded in the binary (decided 2026-10-17; ADRs 0007, 0009, 0015, 0016 and 0017 describe that stack and are superseded). The app is a separate program in `web/`; shelf has no web server except MCP over HTTP. |
 
 ### 13.2 Open
 
