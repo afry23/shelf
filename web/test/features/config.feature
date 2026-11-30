@@ -139,3 +139,50 @@ Feature: Web app configuration
     And the environment variable "SECRET_KEY_BASE" is a text of 64 characters
     When the config is loaded for production
     Then the config has a secret key base
+
+  Scenario: The public address of the app comes from the config file
+    Given a config file:
+      """
+      [server]
+      public_url = "https://shelf.home.lindien.de"
+      """
+    When the config is loaded
+    Then the config value "server.public_url" is "https://shelf.home.lindien.de"
+
+  Scenario: The public address can come from the environment
+    Given there is no config file
+    And the environment variable "SHELF_WEB_PUBLIC_URL" is "https://shelf.home.lindien.de"
+    When the config is loaded
+    Then the config value "server.public_url" is "https://shelf.home.lindien.de"
+
+  Scenario: Without a public address there is none
+    Given there is no config file
+    When the config is loaded
+    Then the config value "server.public_url" is ""
+
+  Scenario Outline: A public address that is no address of a site is refused
+    Given there is no config file
+    And the environment variable "SHELF_WEB_PUBLIC_URL" is "<value>"
+    When the config is loaded
+    Then loading fails with a message containing "server.public_url"
+
+    Examples:
+      | value                        |
+      | shelf.home.lindien.de        |
+      | ftp://shelf.home.lindien.de  |
+      | https://                     |
+      | https://shelf.home/path      |
+      | https://shelf.home/?q=1      |
+
+  Scenario Outline: The public address gives the address of the endpoint and the origins that a socket may come from
+    Given there is no config file
+    And the environment variable "SHELF_WEB_PUBLIC_URL" is "<url>"
+    When the config is loaded
+    Then the endpoint address is the host "<host>", the scheme "<scheme>" and the port <port>
+    And the origin that a socket may come from is "<origin>"
+
+    Examples:
+      | url                                | host                  | scheme | port | origin                              |
+      | https://shelf.home.lindien.de      | shelf.home.lindien.de | https  | 443  | https://shelf.home.lindien.de       |
+      | http://shelf.home.lindien.de       | shelf.home.lindien.de | http   | 80   | http://shelf.home.lindien.de        |
+      | https://shelf.home.lindien.de:8443 | shelf.home.lindien.de | https  | 8443 | https://shelf.home.lindien.de:8443  |

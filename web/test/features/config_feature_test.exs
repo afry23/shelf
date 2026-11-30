@@ -69,6 +69,19 @@ defmodule ShelfWeb.ConfigFeatureTest do
     assert byte_size(config.server.secret_key_base) >= 64
   end
 
+  defthen ~r/^the endpoint address is the host "(?<host>[^"]+)", the scheme "(?<scheme>[^"]+)" and the port (?<port>\d+)$/,
+          %{host: host, scheme: scheme, port: port},
+          %{result: {:ok, config}} do
+    assert Config.endpoint_url(config.server.public_url) ==
+             [host: host, scheme: scheme, port: String.to_integer(port)]
+  end
+
+  defthen ~r/^the origin that a socket may come from is "(?<origin>[^"]+)"$/,
+          %{origin: origin},
+          %{result: {:ok, config}} do
+    assert Config.check_origin(config.server.public_url) == [origin]
+  end
+
   defp load(%{env: env, config_file: file, dir: dir}, production?) do
     opts = [
       env: env,

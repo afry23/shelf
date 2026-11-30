@@ -51,6 +51,63 @@ docker compose run --rm --entrypoint /app/shelf shelf init /library     # once
 
 The port is bound to `127.0.0.1`; use `"4000:4000"` in the file for access from the network, behind a TLS proxy. The files `config/shelf.toml` and `config/shelf-web.toml` can be mounted read-only (see the comments in the file).
 
+## Behind a proxy (nginx)
+
+The app speaks plain HTTP. For a name like `shelf.home.lindien.de` and TLS, put a proxy in front. Two things must be right:
+
+1. **The app must know the address of the site.** Set `SHELF_WEB_PUBLIC_URL=https://shelf.home.lindien.de` (or `server.public_url` in `/config/shelf-web/config.toml`). The app then builds its links with that host and accepts the socket of a page only from that origin. Without it the app checks the origin against the address of the request, which is the proxy's, and the pages load but the live part (every click) does not connect.
+2. **The proxy must pass the host name and the WebSocket, and must not limit uploads.** `Host` must stay the name of the site; the connection upgrade is needed for `/live`; an upload ("New work", "Add file") can be up to 2 GiB; a job page keeps its socket open for a long time.
+
+### nginx-proxy (`nginxproxy/nginx-proxy`)
+
+`compose.proxy.yaml` is an override for this setup: no published port, `VIRTUAL_HOST` and `VIRTUAL_PORT`, the network of the proxy.
+
+```sh
+# .env, in addition to SHELF_WEB_TOKEN and SECRET_KEY_BASE
+SHELF_WEB_PUBLIC_URL=https://shelf.home.lindien.de
+PROXY_NETWORK=proxy            # the network that the proxy container is in: docker network ls
+
+docker compose -f compose.yaml -f compose.proxy.yaml up -d --build
+```
+
+nginx-proxy passes `Host` and upgrades WebSockets by itself. Raise the body limit for this host with a file `shelf.home.lindien.de` in the `vhost.d` folder of the proxy (mounted at `/etc/nginx/vhost.d`):
+
+```nginx
+client_max_body_size 2g;
+proxy_request_buffering off;    # stream uploads instead of spooling them to disk
+proxy_read_timeout 3600s;       # the socket of a page stays open
+proxy_send_timeout 3600s;
+```
+
+Reload the proxy afterwards (`docker exec <proxy> nginx -s reload`). TLS (a certificate for the name, for example from `acme-companion` or your own) is the proxy's business.
+
+### Plain nginx
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name shelf.home.lindien.de;
+    # ssl_certificate ...; ssl_certificate_key ...;
+
+    client_max_body_size 2g;
+    proxy_request_buffering off;
+
+    location / {
+        proxy_pass http://127.0.0.1:4000;          # or http://shelf:4000 in the same Docker network
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+}
+```
+
+Keep the token: the proxy does not replace it. The session cookie is not marked `Secure`; the browser sends it over HTTPS only because the site is served over HTTPS.
+
 ## Settings
 
 Every setting of the app has an environment variable (the table in [web.md](web.md)); the image sets `SHELF_BINARY`, `SHELF_LIBRARY`, `SHELF_WEB_BIND` and `SHELF_WEB_PORT`. A reindex needs memory for the index; the embeddings need about 1.3 GB while the model is loaded.
