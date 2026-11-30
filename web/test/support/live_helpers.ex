@@ -5,7 +5,9 @@ defmodule ShelfWeb.LiveHelpers do
 
   def button(label), do: ~s(button[aria-label="#{label}"])
   def page(view), do: view |> render() |> LazyHTML.from_fragment()
-  def text(view), do: view |> page() |> LazyHTML.text()
+
+  def text(view),
+    do: view |> page() |> LazyHTML.text() |> String.replace(~r/\s+/, " ")
 
   @doc """
   The aria-label of the first labelled link in each item of the list with that aria-label (one entry per item: a

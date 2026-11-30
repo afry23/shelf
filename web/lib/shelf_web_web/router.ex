@@ -39,6 +39,8 @@ defmodule ShelfWebWeb.Router do
       live "/search", SearchLive
       live "/reading-list", ReadingListLive
       live "/tags", TagsLive
+      live "/review", ReviewLive
+      live "/duplicates", DuplicatesLive
       live "/works/:id", WorkLive
     end
   end
