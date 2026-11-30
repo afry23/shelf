@@ -264,7 +264,10 @@ defmodule Dataset do
            token
          ) do
       [_, "title", v] ->
-        filter(Enum.filter(works, &String.contains?(String.downcase(&1["title"]), String.downcase(v))), rest)
+        filter(
+          Enum.filter(works, &String.contains?(String.downcase(&1["title"]), String.downcase(v))),
+          rest
+        )
 
       [_, "year", v] ->
         case Integer.parse(v) do
