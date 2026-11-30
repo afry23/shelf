@@ -36,7 +36,16 @@ defmodule ShelfWebWeb.WorkLive do
        draft: %{},
        save_error: nil,
        offered: [],
-       tab: nil
+       tab: nil,
+       similar: [],
+       links: [],
+       link_found: nil,
+       link_chosen: nil,
+       link_error: nil,
+       merge_found: nil,
+       merge_candidate: nil,
+       merge_done: nil,
+       deleting: false
      )}
   end
 
@@ -62,7 +71,9 @@ defmodule ShelfWebWeb.WorkLive do
           missing: false,
           load_error: nil,
           page_title: book["title"],
-          offered: offered_tags(id, book)
+          offered: offered_tags(id, book),
+          similar: similar_books(id),
+          links: links(id)
         )
 
       {:error, {:not_found, _}} ->
@@ -84,6 +95,36 @@ defmodule ShelfWebWeb.WorkLive do
 
       {:error, {_, message}} ->
         assign(socket, action_error: message)
+    end
+  end
+
+  defp similar_books(id) do
+    case Rpc.call("works.similar", %{"id" => id, "limit" => 6}) do
+      {:ok, %{"results" => list}} -> list
+      _ -> []
+    end
+  end
+
+  defp links(id) do
+    case Rpc.call("works.links", %{"id" => id}) do
+      {:ok, %{"links" => list}} -> list
+      _ -> []
+    end
+  end
+
+  # Other works whose title has the words, for linking and merging (the work itself is left out).
+  defp find_works(query, self) do
+    case String.trim(query) do
+      "" ->
+        nil
+
+      text ->
+        q = ~s(title:"#{String.replace(text, "\"", "")}")
+
+        case Rpc.call("works.browse", %{"q" => q, "limit" => 6}) do
+          {:ok, %{"items" => items}} -> Enum.reject(items, &(&1["id"] == self))
+          _ -> []
+        end
     end
   end
 
@@ -164,6 +205,97 @@ defmodule ShelfWebWeb.WorkLive do
         {:ok, _} -> {:noreply, socket |> assign(editing: false, save_error: nil) |> reload()}
         {:error, {_, message}} -> {:noreply, assign(socket, draft: draft, save_error: message)}
       end
+    end
+  end
+
+  def handle_event("link_query", %{"query" => query}, socket),
+    do:
+      {:noreply,
+       assign(socket, link_found: find_works(query, socket.assigns.id), link_error: nil)}
+
+  def handle_event("link_choose", %{"id" => id}, socket) do
+    {:noreply,
+     assign(socket, link_chosen: Enum.find(socket.assigns.link_found || [], &(&1["id"] == id)))}
+  end
+
+  def handle_event("link_cancel", _params, socket),
+    do: {:noreply, assign(socket, link_chosen: nil)}
+
+  def handle_event("link", params, socket) do
+    note = String.trim(params["note"] || "")
+    args = %{"id" => socket.assigns.id, "other" => socket.assigns.link_chosen["id"]}
+    args = if note == "", do: args, else: Map.put(args, "note", note)
+
+    case Rpc.call("works.link", args) do
+      {:ok, %{"links" => list}} ->
+        {:noreply,
+         assign(socket, links: list, link_chosen: nil, link_found: nil, link_error: nil)}
+
+      {:error, {_, message}} ->
+        {:noreply, assign(socket, link_error: message)}
+    end
+  end
+
+  def handle_event("save_note", %{"other" => other, "note" => note}, socket) do
+    case Rpc.call("works.link", %{
+           "id" => socket.assigns.id,
+           "other" => other,
+           "note" => String.trim(note)
+         }) do
+      {:ok, %{"links" => list}} -> {:noreply, assign(socket, links: list, link_error: nil)}
+      {:error, {_, message}} -> {:noreply, assign(socket, link_error: message)}
+    end
+  end
+
+  def handle_event("unlink", %{"id" => other}, socket) do
+    case Rpc.call("works.unlink", %{"id" => socket.assigns.id, "other" => other}) do
+      {:ok, %{"links" => list}} -> {:noreply, assign(socket, links: list, link_error: nil)}
+      {:error, {_, message}} -> {:noreply, assign(socket, link_error: message)}
+    end
+  end
+
+  def handle_event("merge_query", %{"query" => query}, socket),
+    do:
+      {:noreply,
+       assign(socket, merge_found: find_works(query, socket.assigns.id), merge_candidate: nil)}
+
+  def handle_event("merge_pick", %{"id" => id}, socket),
+    do:
+      {:noreply,
+       assign(socket,
+         merge_candidate: Enum.find(socket.assigns.merge_found || [], &(&1["id"] == id))
+       )}
+
+  def handle_event("merge_cancel", _params, socket),
+    do: {:noreply, assign(socket, merge_candidate: nil)}
+
+  def handle_event("merge_confirm", _params, socket) do
+    source = socket.assigns.merge_candidate
+
+    case Rpc.call("works.merge", %{"id" => socket.assigns.id, "from" => source["id"]}) do
+      {:ok, %{"movedFiles" => moved}} ->
+        done =
+          "Merged #{source["title"]} into this book: #{Format.plural(moved, "file", "files")} moved. This cannot be undone."
+
+        {:noreply,
+         socket
+         |> assign(merge_done: done, merge_found: nil, merge_candidate: nil, action_error: nil)
+         |> reload()}
+
+      {:error, {_, message}} ->
+        {:noreply, assign(socket, action_error: message, merge_candidate: nil)}
+    end
+  end
+
+  def handle_event("delete_ask", _params, socket), do: {:noreply, assign(socket, deleting: true)}
+
+  def handle_event("delete_cancel", _params, socket),
+    do: {:noreply, assign(socket, deleting: false)}
+
+  def handle_event("delete_confirm", _params, socket) do
+    case Rpc.call("works.delete", %{"id" => socket.assigns.id}) do
+      {:ok, _} -> {:noreply, push_navigate(socket, to: "/library")}
+      {:error, {_, message}} -> {:noreply, assign(socket, deleting: false, action_error: message)}
     end
   end
 
@@ -257,11 +389,14 @@ defmodule ShelfWebWeb.WorkLive do
 
   # -- tabs
 
-  defp tabs(book) do
+  defp tabs(book, similar, links) do
     [
       if(book["description"], do: {"description", "Description"}),
       if(book["toc"] != [] and toc_file(book), do: {"contents", "Contents"}),
-      {"files", "Files (#{length(book["files"])})"}
+      {"files", "Files (#{length(book["files"])})"},
+      if(similar != [], do: {"similar", "Similar books (#{length(similar)})"}),
+      {"links", if(links == [], do: "Links", else: "Links (#{length(links)})")},
+      {"manage", "Manage"}
     ]
     |> Enum.reject(&is_nil/1)
   end
@@ -318,7 +453,7 @@ defmodule ShelfWebWeb.WorkLive do
   end
 
   def render(assigns) do
-    tabs = tabs(assigns.book)
+    tabs = tabs(assigns.book, assigns.similar, assigns.links)
 
     assigns =
       assign(assigns,
@@ -538,6 +673,241 @@ defmodule ShelfWebWeb.WorkLive do
                   >Download</a>
                 </li>
               </ul>
+
+              <ul :if={@active == "similar"} aria-label="Similar books" class="space-y-1">
+                <li :for={item <- @similar}>
+                  <a href={"/works/#{item["id"]}"} aria-label={item["title"]} class="link">{item[
+                    "title"
+                  ]}</a>
+                  <span class="opacity-70">{Format.author_line(item["authors"])}{if item["year"],
+                    do: " (#{item["year"]})"}</span>
+                </li>
+              </ul>
+
+              <div :if={@active == "links"} class="space-y-4">
+                <p :if={@links == []} class="opacity-70">
+                  No links yet. Link works that belong together: the same topic, a sequel, a reply.
+                </p>
+                <ul :if={@links != []} aria-label="Links" class="space-y-3">
+                  <li :for={link <- @links}>
+                    <div>
+                      <a href={"/works/#{link["id"]}"} aria-label={link["title"]} class="link">{link[
+                        "title"
+                      ]}</a>
+                      <span class="opacity-70">{Format.author_line(link["authors"])}{if link["year"],
+                        do: " (#{link["year"]})"}</span>
+                    </div>
+                    <form id={"note-#{link["id"]}"} phx-submit="save_note" class="mt-1 flex gap-2">
+                      <input type="hidden" name="other" value={link["id"]} />
+                      <input
+                        type="text"
+                        name="note"
+                        value={link["note"]}
+                        aria-label="Note"
+                        maxlength="200"
+                        placeholder="Why do these belong together?"
+                        class="input input-bordered input-sm flex-1"
+                      />
+                      <button
+                        type="submit"
+                        class="btn btn-sm"
+                        aria-label={"Save note #{link["title"]}"}
+                      >Save note</button>
+                      <button
+                        type="button"
+                        class="btn btn-sm"
+                        phx-click="unlink"
+                        phx-value-id={link["id"]}
+                        aria-label={"Remove link #{link["title"]}"}
+                      >Remove link</button>
+                    </form>
+                  </li>
+                </ul>
+                <p :if={@link_error} role="alert" class="alert alert-error">{@link_error}</p>
+                <section class="space-y-2">
+                  <h2 class="font-semibold">Link another work</h2>
+                  <div :if={@link_chosen} class="space-y-2">
+                    <p>Link {@link_chosen["title"]} with {@book["title"]}.</p>
+                    <form id="link-form" phx-submit="link" class="flex gap-2">
+                      <input
+                        type="text"
+                        name="note"
+                        aria-label="Link note"
+                        maxlength="200"
+                        placeholder="Note (optional)"
+                        class="input input-bordered input-sm flex-1"
+                      />
+                      <button type="submit" class="btn btn-sm btn-primary" aria-label="Link">Link</button>
+                      <button
+                        type="button"
+                        class="btn btn-sm"
+                        phx-click="link_cancel"
+                        aria-label="Cancel link"
+                      >Cancel</button>
+                    </form>
+                  </div>
+                  <div :if={!@link_chosen}>
+                    <form id="link-search" phx-change="link_query" phx-submit="link_query">
+                      <input
+                        type="search"
+                        name="query"
+                        aria-label="Find a work to link"
+                        placeholder="Find a work to link"
+                        phx-debounce="200"
+                        autocomplete="off"
+                        class="input input-bordered input-sm w-full max-w-md"
+                      />
+                    </form>
+                    <p :if={@link_found == []} class="opacity-70">No other work found.</p>
+                    <ul
+                      :if={@link_found not in [nil, []]}
+                      aria-label="Works to link"
+                      class="mt-2 space-y-1"
+                    >
+                      <li :for={item <- @link_found}>
+                        <a href={"/works/#{item["id"]}"} aria-label={item["title"]} class="link">{item[
+                          "title"
+                        ]}</a>
+                        <span class="opacity-70">{Format.author_line(item["authors"])}{if item[
+                                                                                            "year"
+                                                                                          ],
+                                                                                          do:
+                                                                                            " (#{item["year"]})"}</span>
+                        <button
+                          type="button"
+                          class="btn btn-xs"
+                          phx-click="link_choose"
+                          phx-value-id={item["id"]}
+                          aria-label={"Choose #{item["title"]}"}
+                        >Choose</button>
+                      </li>
+                    </ul>
+                  </div>
+                </section>
+              </div>
+
+              <div :if={@active == "manage"} class="space-y-6">
+                <section class="space-y-1">
+                  <h2 class="font-semibold">Export</h2>
+                  <div :if={@book["citeKey"]}>
+                    <p>
+                      <a
+                        href={"/works/#{@book["id"]}/export.md"}
+                        class="link"
+                        aria-label="Export Markdown"
+                      >Export Markdown</a>
+                      <span class="opacity-70">metadata, highlights and notes in one file</span>
+                    </p>
+                    <p>
+                      Cite as <a
+                        href={"/works/#{@book["id"]}/citation/bibtex"}
+                        class="link"
+                        aria-label="BibTeX"
+                      >BibTeX</a>, <a
+                        href={"/works/#{@book["id"]}/citation/ris"}
+                        class="link"
+                        aria-label="RIS"
+                      >RIS</a>,
+                      <a
+                        href={"/works/#{@book["id"]}/citation/csl-json"}
+                        class="link"
+                        aria-label="CSL-JSON"
+                      >CSL-JSON</a>
+                    </p>
+                  </div>
+                  <p :if={!@book["citeKey"]} class="opacity-70">
+                    Set a cite key to export the metadata, highlights and notes as a Markdown file, or to cite the work.
+                  </p>
+                </section>
+
+                <section class="space-y-2">
+                  <h2 class="font-semibold">Merge another work</h2>
+                  <p :if={@merge_done} role="status" class="alert">{@merge_done}</p>
+                  <form id="merge-search" phx-change="merge_query" phx-submit="merge_query">
+                    <input
+                      type="search"
+                      name="query"
+                      aria-label="Find a work to merge in"
+                      placeholder="Find a work to merge in"
+                      phx-debounce="200"
+                      autocomplete="off"
+                      class="input input-bordered input-sm w-full max-w-md"
+                    />
+                  </form>
+                  <p :if={@merge_found == []} class="opacity-70">No other work found.</p>
+                  <ul
+                    :if={@merge_found not in [nil, []]}
+                    aria-label="Works to merge in"
+                    class="space-y-2"
+                  >
+                    <li :for={item <- @merge_found}>
+                      <a href={"/works/#{item["id"]}"} aria-label={item["title"]} class="link">{item[
+                        "title"
+                      ]}</a>
+                      <span class="opacity-70">{Format.author_line(item["authors"])}{if item["year"],
+                        do: " (#{item["year"]})"}</span>
+                      <div
+                        :if={@merge_candidate && @merge_candidate["id"] == item["id"]}
+                        class="mt-1 space-y-1"
+                      >
+                        <p>
+                          Merge {item["title"]} into {@book["title"]}? Its files move here and its folder goes. A merge cannot be undone with shelf undo.
+                        </p>
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-error"
+                          phx-click="merge_confirm"
+                          aria-label="Confirm merge"
+                        >Confirm</button>
+                        <button
+                          type="button"
+                          class="btn btn-sm"
+                          phx-click="merge_cancel"
+                          aria-label="Cancel merge"
+                        >Cancel</button>
+                      </div>
+                      <button
+                        :if={!(@merge_candidate && @merge_candidate["id"] == item["id"])}
+                        type="button"
+                        class="btn btn-xs"
+                        phx-click="merge_pick"
+                        phx-value-id={item["id"]}
+                        aria-label="Merge into this book"
+                      >Merge into this book</button>
+                    </li>
+                  </ul>
+                </section>
+
+                <section class="space-y-2">
+                  <h2 class="font-semibold">Delete</h2>
+                  <div :if={@deleting} class="space-y-2">
+                    <p>
+                      Move {@book["title"]} and its {if length(@book["files"]) == 1,
+                        do: "file",
+                        else: "#{length(@book["files"])} files"} to the trash? shelf undo brings it back; shelf trash empty deletes for good.
+                    </p>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-error"
+                      phx-click="delete_confirm"
+                      aria-label="Confirm delete"
+                    >Confirm</button>
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      phx-click="delete_cancel"
+                      aria-label="Cancel delete"
+                    >Cancel</button>
+                  </div>
+                  <button
+                    :if={!@deleting}
+                    type="button"
+                    class="btn btn-sm btn-error btn-outline"
+                    phx-click="delete_ask"
+                    aria-label="Delete this work"
+                  >Delete this work</button>
+                </section>
+              </div>
             </div>
           </div>
         </div>

@@ -29,13 +29,6 @@ defmodule ShelfWeb.WorkFeatureTest do
     {:ok, %{view: nil}}
   end
 
-  defgiven ~r/^the sample works$/, _vars, _state do
-    use_fixtures(tmp_dir("works"))
-    put_fixture("works", sample_works())
-    start_pool([])
-    :ok
-  end
-
   defgiven ~r/^shelf suggests the tag "(?<tag>[^"]+)" for the work "(?<id>[^"]+)"$/,
            %{tag: tag, id: id},
            _state do
@@ -79,11 +72,6 @@ defmodule ShelfWeb.WorkFeatureTest do
     :ok
   end
 
-  defwhen ~r/^I click the "(?<label>[^"]+)" tab$/, %{label: label}, %{view: view} do
-    view |> element(~s([role=tab]), ~r/^#{label}/) |> render_click()
-    :ok
-  end
-
   defthen ~r/^the heading "(?<title>[^"]+)" is shown$/, %{title: title}, %{view: view} do
     assert page(view) |> LazyHTML.query("h1") |> LazyHTML.text() == title
   end
@@ -110,17 +98,5 @@ defmodule ShelfWeb.WorkFeatureTest do
       page(view) |> LazyHTML.query(~s([role=tab][aria-selected="true"])) |> LazyHTML.text()
 
     assert String.starts_with?(selected, label)
-  end
-
-  defthen ~r/^the tabs are "(?<labels>[^"]+)"$/, %{labels: labels}, %{view: view} do
-    shown =
-      page(view)
-      |> LazyHTML.query("[role=tab]")
-      |> LazyHTML.to_tree()
-      |> Enum.map(fn node ->
-        [node] |> LazyHTML.from_tree() |> LazyHTML.text() |> String.trim()
-      end)
-
-    assert Enum.join(shown, ", ") == labels
   end
 end

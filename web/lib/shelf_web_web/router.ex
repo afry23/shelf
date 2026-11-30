@@ -47,6 +47,8 @@ defmodule ShelfWebWeb.Router do
     get "/files/:id", FileController, :file
     get "/files/:id/assets/*name", FileController, :asset
     get "/works/:id/cover", FileController, :cover
+    get "/works/:id/export.md", ExportController, :markdown
+    get "/works/:id/citation/:format", ExportController, :citation
   end
 
   # Enable LiveDashboard in development

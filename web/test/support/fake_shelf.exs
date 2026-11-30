@@ -16,12 +16,20 @@
 # `status` has a default (protocol 1).
 
 defmodule Works do
-  @methods ~w(works.get works.patch works.setTags readingList.add readingList.remove)
+  @methods ~w(works.get works.patch works.setTags readingList.add readingList.remove works.links works.link works.unlink works.merge works.delete)
 
   def handles?(method, fixtures), do: method in @methods and is_map(fixtures["works"])
 
-  defp store(fixtures),
-    do: Process.get(:works) || (Process.put(:works, fixtures["works"]) && fixtures["works"])
+  defp store(fixtures) do
+    case Process.get(:works) do
+      nil ->
+        Process.put(:works, fixtures["works"])
+        fixtures["works"]
+
+      works ->
+        works
+    end
+  end
 
   def call(id, method, params, fixtures) do
     works = store(fixtures)
@@ -36,9 +44,101 @@ defmodule Works do
     end
   end
 
+  defp links_of(work, works) do
+    links = Process.get(:links, %{})
+
+    items =
+      for {{a, b}, note} <- links, a == work["id"], works[b] do
+        o = works[b]
+
+        %{
+          "id" => b,
+          "title" => o["title"],
+          "authors" => o["authors"],
+          "year" => o["year"],
+          "kind" => "related",
+          "note" => note
+        }
+      end
+
+    %{
+      "id" => work["id"],
+      "title" => work["title"],
+      "total" => length(items),
+      "links" => Enum.sort_by(items, & &1["title"])
+    }
+  end
+
   defp save(works, work), do: Process.put(:works, Map.put(works, work["id"], work))
 
   defp run(id, "works.get", work, _, _), do: ok(id, work)
+
+  defp run(id, "works.links", work, _, works), do: ok(id, links_of(work, works))
+
+  defp run(id, "works.link", work, %{"other" => other} = params, works) do
+    if works[other] do
+      links = Process.get(:links, %{})
+      links = Map.put(links, {work["id"], other}, params["note"] || links[{work["id"], other}])
+
+      links =
+        Map.put(links, {other, work["id"]}, params["otherNote"] || links[{other, work["id"]}])
+
+      Process.put(:links, links)
+      ok(id, links_of(work, works))
+    else
+      error(id, "NotFound", "no work matches '#{other}'")
+    end
+  end
+
+  defp run(id, "works.unlink", work, %{"other" => other}, works) do
+    Process.put(
+      :links,
+      Process.get(:links, %{})
+      |> Map.delete({work["id"], other})
+      |> Map.delete({other, work["id"]})
+    )
+
+    ok(id, links_of(work, works))
+  end
+
+  defp run(id, "works.merge", work, %{"from" => from}, works) do
+    cond do
+      from == work["id"] ->
+        error(id, "Invalid", "a work cannot be merged into itself")
+
+      works[from] == nil ->
+        error(id, "NotFound", "no work matches '#{from}'")
+
+      true ->
+        moved = works[from]["files"]
+
+        Process.put(
+          :works,
+          works
+          |> Map.delete(from)
+          |> Map.put(work["id"], Map.update!(work, "files", &(&1 ++ moved)))
+        )
+
+        ok(id, %{
+          "id" => work["id"],
+          "merged" => from,
+          "movedFiles" => length(moved),
+          "leftoverFolder" => nil
+        })
+    end
+  end
+
+  defp run(id, "works.delete", work, _, works) do
+    Process.put(:works, Map.delete(works, work["id"]))
+    names = Enum.map(work["files"], & &1["name"])
+
+    ok(id, %{
+      "work" => work["id"],
+      "trashed" => length(names),
+      "files" => names,
+      "workRemoved" => true
+    })
+  end
 
   defp run(id, "readingList.add", %{"readStatus" => "read"}, _, _),
     do: error(id, "Conflict", "already read: set it to unread first")
@@ -160,9 +260,12 @@ defmodule Dataset do
 
   defp filter(works, [token | rest]) do
     case Regex.run(
-           ~r/^(tag|author|publisher|lang|year|format|status|series|type):"?(.*?)"?$/,
+           ~r/^(tag|author|publisher|lang|year|format|status|series|type|title):"?(.*?)"?$/,
            token
          ) do
+      [_, "title", v] ->
+        filter(Enum.filter(works, &String.contains?(String.downcase(&1["title"]), String.downcase(v))), rest)
+
       [_, "year", v] ->
         case Integer.parse(v) do
           {n, ""} -> filter(Enum.filter(works, &(&1["year"] == n)), rest)

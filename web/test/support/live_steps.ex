@@ -126,4 +126,28 @@ defmodule ShelfWeb.LiveSteps do
   } do
     assert has_element?(view, ~s(form[action="#{path}"] input[name="q"]))
   end
+
+  defgiven ~r/^the sample works$/, _vars, _state do
+    ShelfWeb.ShelfFixtures.use_fixtures(ShelfWeb.ShelfFixtures.tmp_dir("works"))
+    ShelfWeb.ShelfFixtures.put_fixture("works", ShelfWeb.ShelfFixtures.sample_works())
+    ShelfWeb.ShelfFixtures.start_pool([])
+    :ok
+  end
+
+  defwhen ~r/^I click the "(?<label>[^"]+)" tab$/, %{label: label}, %{view: view} do
+    view |> element(~s([role=tab]), ~r/^#{label}/) |> render_click()
+    :ok
+  end
+
+  defthen ~r/^the tabs are "(?<labels>[^"]+)"$/, %{labels: labels}, %{view: view} do
+    shown =
+      ShelfWeb.LiveHelpers.page(view)
+      |> LazyHTML.query("[role=tab]")
+      |> LazyHTML.to_tree()
+      |> Enum.map(fn node ->
+        [node] |> LazyHTML.from_tree() |> LazyHTML.text() |> String.trim()
+      end)
+
+    assert Enum.join(shown, ", ") == labels
+  end
 end

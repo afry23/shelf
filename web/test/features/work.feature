@@ -206,13 +206,13 @@ Feature: A book and its details
     Given the app has no token
     And the sample works
     When I open "/works/01J9Z3K0000000000000000001"
-    Then the tabs are "Description, Contents, Files (1)"
+    Then the tabs are "Description, Contents, Files (1), Links, Manage"
 
   Scenario: A book without a description or contents opens on its files
     Given the app has no token
     And the sample works
     When I open "/works/01J9Z3K0000000000000000002"
-    Then the tabs are "Files (1)"
+    Then the tabs are "Files (1), Links, Manage"
     And the tab "Files" is selected
 
   Scenario: The contents lead into the book

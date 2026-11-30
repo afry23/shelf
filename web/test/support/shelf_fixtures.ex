@@ -218,7 +218,8 @@ defmodule ShelfWeb.ShelfFixtures do
           "title" => "Verteilte Systeme verstehen",
           "authors" => ["Lukas Weiß"],
           "year" => 2015,
-          "readStatus" => "read"
+          "readStatus" => "read",
+          "citeKey" => "verteilte2015"
         })
     }
   end
