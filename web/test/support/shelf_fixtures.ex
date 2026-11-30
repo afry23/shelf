@@ -135,4 +135,91 @@ defmodule ShelfWeb.ShelfFixtures do
     put_fixture("works.browse", %{"dataset" => works})
     start_pool([])
   end
+
+  @doc "The works that the work features use (the fake keeps them in memory and changes them)."
+  def sample_works do
+    base = %{
+      "subtitle" => nil,
+      "language" => "en",
+      "year" => nil,
+      "isbn13" => nil,
+      "publisher" => nil,
+      "series" => nil,
+      "seriesIndex" => nil,
+      "edition" => nil,
+      "citeKey" => nil,
+      "description" => nil,
+      "rating" => nil,
+      "tags" => [],
+      "readStatus" => "unread",
+      "readingListAt" => nil,
+      "hasCover" => false,
+      "files" => [],
+      "readFile" => nil,
+      "toc" => []
+    }
+
+    kp = "01J9Z3K0000000000000000001"
+    es = "01J9Z3K0000000000000000002"
+    done = "01J9Z3K0000000000000000003"
+
+    %{
+      kp =>
+        Map.merge(base, %{
+          "id" => kp,
+          "title" => "Kubernetes Patterns",
+          "subtitle" => "Reusable Elements",
+          "authors" => ["Bilgin Ibryam"],
+          "year" => 2019,
+          "publisher" => "O'Reilly Media",
+          "description" => "Design patterns for containers",
+          "tags" => ["cloud/kubernetes", "devops"],
+          "files" => [
+            %{
+              "id" => kp <> "~kp.epub",
+              "name" => "kp.epub",
+              "format" => "epub",
+              "sizeBytes" => 120_000,
+              "pages" => nil,
+              "progress" => nil,
+              "role" => "book"
+            }
+          ],
+          "readFile" => kp <> "~kp.epub",
+          "toc" => [
+            %{"title" => "Foundational Patterns", "level" => 1, "location" => "epubcfi(/6/2!/4)"},
+            %{"title" => "Behavioral Patterns", "level" => 1, "location" => "epubcfi(/6/4!/4)"}
+          ]
+        }),
+      es =>
+        Map.merge(base, %{
+          "id" => es,
+          "title" => "Event Sourcing in Practice",
+          "authors" => ["Jördis Ålander"],
+          "year" => 2021,
+          "hasCover" => true,
+          "tags" => ["architektur/ddd"],
+          "files" => [
+            %{
+              "id" => es <> "~es.pdf",
+              "name" => "es.pdf",
+              "format" => "pdf",
+              "sizeBytes" => 480_000,
+              "pages" => 2,
+              "progress" => %{"locator" => "page=12", "updatedAt" => "2026-01-01T00:00:00Z"},
+              "role" => "book"
+            }
+          ],
+          "readFile" => es <> "~es.pdf"
+        }),
+      done =>
+        Map.merge(base, %{
+          "id" => done,
+          "title" => "Verteilte Systeme verstehen",
+          "authors" => ["Lukas Weiß"],
+          "year" => 2015,
+          "readStatus" => "read"
+        })
+    }
+  end
 end

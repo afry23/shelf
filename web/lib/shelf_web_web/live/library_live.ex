@@ -9,6 +9,8 @@ defmodule ShelfWebWeb.LibraryLive do
   """
   use ShelfWebWeb, :live_view
 
+  import ShelfWebWeb.BookComponents, only: [cover: 1]
+
   alias ShelfWeb.{Query, Rpc, Settings}
 
   @max_limit 100
@@ -222,7 +224,6 @@ defmodule ShelfWebWeb.LibraryLive do
   defp plural(1, one, _many), do: "1 #{one}"
   defp plural(n, _one, many), do: "#{n} #{many}"
 
-  defp cloth(id), do: rem(:erlang.phash2(id), 6)
   defp authors(book), do: Enum.join(book["authors"] || [], ", ")
 
   @impl true
@@ -413,42 +414,6 @@ defmodule ShelfWebWeb.LibraryLive do
       </div>
     </Layouts.app>
     """
-  end
-
-  attr :book, :map, required: true
-
-  defp cover(%{book: %{"hasCover" => true}} = assigns) do
-    ~H"""
-    <img
-      src={"/works/#{@book["id"]}/cover"}
-      alt=""
-      loading="lazy"
-      class="aspect-[2/3] w-full rounded object-contain object-bottom shadow"
-    />
-    """
-  end
-
-  defp cover(assigns) do
-    ~H"""
-    <div
-      data-spine
-      aria-hidden="true"
-      class={[
-        "flex aspect-[2/3] w-full flex-col justify-between gap-2 overflow-hidden rounded p-3 text-white shadow",
-        cloth_class(@book["id"])
-      ]}
-    >
-      <span class="font-serif font-semibold leading-tight line-clamp-5">{@book["title"]}</span>
-      <span :if={@book["authors"] != []} class="text-xs opacity-85">{authors(@book)}</span>
-    </div>
-    """
-  end
-
-  defp cloth_class(id) do
-    Enum.at(
-      ~w(bg-red-800 bg-emerald-800 bg-sky-800 bg-amber-700 bg-violet-800 bg-stone-700),
-      cloth(id)
-    )
   end
 
   attr :info, :map, required: true

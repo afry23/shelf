@@ -11,8 +11,100 @@
 #   crash       true: end the process without an answer
 #   big         n: answer {"text": <n characters>}
 #   cases       [{"when": {param: value}, "result": ...}]: the first case whose params all match answers
+#   works       (key "works": {id: work}) works.get, works.patch, works.setTags, readingList.add/remove over these
 #   dataset     [work, ...]: works.browse over these works (q filters, sort, order, offset, limit, facets)
 # `status` has a default (protocol 1).
+
+defmodule Works do
+  @methods ~w(works.get works.patch works.setTags readingList.add readingList.remove)
+
+  def handles?(method, fixtures), do: method in @methods and is_map(fixtures["works"])
+
+  defp store(fixtures),
+    do: Process.get(:works) || (Process.put(:works, fixtures["works"]) && fixtures["works"])
+
+  def call(id, method, params, fixtures) do
+    works = store(fixtures)
+    wid = params["id"]
+
+    case works[wid] do
+      nil ->
+        %{"id" => id, "error" => %{"kind" => "NotFound", "message" => "no work matches '#{wid}'"}}
+
+      work ->
+        run(id, method, work, params, works)
+    end
+  end
+
+  defp save(works, work), do: Process.put(:works, Map.put(works, work["id"], work))
+
+  defp run(id, "works.get", work, _, _), do: ok(id, work)
+
+  defp run(id, "readingList.add", %{"readStatus" => "read"}, _, _),
+    do: error(id, "Conflict", "already read: set it to unread first")
+
+  defp run(id, "readingList.add", work, _, works),
+    do: update(id, works, Map.put(work, "readingListAt", "2026-01-01T00:00:00Z"))
+
+  defp run(id, "readingList.remove", work, _, works),
+    do: update(id, works, Map.put(work, "readingListAt", nil))
+
+  defp run(id, "works.setTags", work, %{"tags" => tags}, works) do
+    case Enum.find(tags, &String.contains?(&1, "//")) do
+      nil ->
+        new = tags |> Enum.uniq() |> Enum.sort()
+        save(works, Map.put(work, "tags", new))
+
+        ok(id, %{
+          "id" => work["id"],
+          "tags" => new,
+          "added" => new -- work["tags"],
+          "removed" => work["tags"] -- new
+        })
+
+      bad ->
+        error(id, "Invalid", "tag '#{bad}' is not valid")
+    end
+  end
+
+  defp run(id, "works.patch", work, %{"patch" => patch}, works) do
+    Enum.reduce_while(patch, {:ok, work}, fn {key, value}, {:ok, w} ->
+      case apply_field(key, value) do
+        {:ok, field, v} -> {:cont, {:ok, Map.put(w, field, v)}}
+        {:error, message} -> {:halt, {:error, message}}
+      end
+    end)
+    |> case do
+      {:ok, new} -> update(id, works, new)
+      {:error, message} -> error(id, "Invalid", message)
+    end
+  end
+
+  defp apply_field("year", v) when is_integer(v) or is_nil(v), do: {:ok, "year", v}
+  defp apply_field("year", v), do: {:error, "year '#{v}' is not a number"}
+  defp apply_field("seriesIndex", v) when is_number(v) or is_nil(v), do: {:ok, "seriesIndex", v}
+  defp apply_field("seriesIndex", v), do: {:error, "seriesIndex '#{v}' is not a number"}
+  defp apply_field("isbn", v), do: {:ok, "isbn13", v}
+  defp apply_field("citeKey", nil), do: {:ok, "citeKey", nil}
+
+  defp apply_field("citeKey", v) do
+    if v =~ ~r/^[A-Za-z0-9:_\-.]+$/,
+      do: {:ok, "citeKey", v},
+      else: {:error, "cite key '#{v}' cannot be used by BibTeX"}
+  end
+
+  defp apply_field(key, v), do: {:ok, key, v}
+
+  defp update(id, works, work) do
+    save(works, work)
+    ok(id, work)
+  end
+
+  defp ok(id, result), do: %{"id" => id, "result" => result}
+
+  defp error(id, kind, message),
+    do: %{"id" => id, "error" => %{"kind" => kind, "message" => message}}
+end
 
 defmodule Dataset do
   @facets [
@@ -198,6 +290,15 @@ defmodule Fake do
     params = request["params"] || %{}
     fixtures = fixtures()
 
+    if Works.handles?(method, fixtures) do
+      IO.puts(JSON.encode!(Works.call(id, method, params, fixtures)))
+      loop()
+    else
+      respond(id, method, params, fixtures)
+    end
+  end
+
+  defp respond(id, method, params, fixtures) do
     spec =
       case lookup(fixtures, method, params) do
         nil when method == "status" ->

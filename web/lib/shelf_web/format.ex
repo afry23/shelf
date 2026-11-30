@@ -4,6 +4,16 @@ defmodule ShelfWeb.Format do
   def plural(1, one, _many), do: "1 #{one}"
   def plural(n, _one, many), do: "#{n} #{many}"
 
+  def bytes(size) when size < 1024, do: "#{size} B"
+
+  def bytes(size), do: scale(size / 1024, ["KB", "MB", "GB"])
+
+  defp scale(value, [_ | more]) when value >= 1024 and more != [],
+    do: scale(value / 1024, more)
+
+  defp scale(value, [unit | _]),
+    do: "#{:erlang.float_to_binary(value, decimals: if(value < 10, do: 1, else: 0))} #{unit}"
+
   def author_line(authors), do: Enum.join(authors || [], ", ")
 
   @doc """

@@ -37,6 +37,7 @@ defmodule ShelfWebWeb.Router do
       live "/", LibraryLive
       live "/library", LibraryLive
       live "/search", SearchLive
+      live "/works/:id", WorkLive
     end
   end
 

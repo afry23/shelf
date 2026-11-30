@@ -9,7 +9,11 @@ defmodule ShelfWebWeb.FileController do
 
   alias ShelfWeb.{Rpc, Settings}
 
-  def file(conn, %{"id" => id}), do: serve(conn, Rpc.call("files.resolve", %{"id" => id}))
+  def file(conn, %{"id" => id}),
+    do:
+      serve(conn, Rpc.call("files.resolve", %{"id" => id}),
+        download: conn.params["download"] == "true"
+      )
 
   def cover(conn, %{"id" => id}), do: serve(conn, Rpc.call("files.cover", %{"id" => id}))
 
@@ -23,28 +27,30 @@ defmodule ShelfWebWeb.FileController do
 
   # -- answering
 
-  defp serve(conn, {:ok, %{"path" => path} = info}) do
+  defp serve(conn, result, opts \\ [])
+
+  defp serve(conn, {:ok, %{"path" => path} = info}, opts) do
     root = Path.expand(Settings.library())
     full = Path.expand(path, root)
 
     with true <- String.starts_with?(full, root <> "/"),
          {:ok, %File.Stat{type: :regular, size: size, mtime: mtime}} <-
            File.stat(full, time: :posix) do
-      send_file_with_ranges(conn, full, size, etag(size, mtime), info)
+      send_file_with_ranges(conn, full, size, etag(size, mtime), info, opts)
     else
       _ -> send_resp(conn, 404, "not found")
     end
   end
 
-  defp serve(conn, {:error, {:not_found, _}}), do: send_resp(conn, 404, "not found")
+  defp serve(conn, {:error, {:not_found, _}}, _), do: send_resp(conn, 404, "not found")
 
-  defp serve(conn, {:error, {kind, _}}) when kind in [:unavailable, :timeout],
+  defp serve(conn, {:error, {kind, _}}, _) when kind in [:unavailable, :timeout],
     do: send_resp(conn, 503, "shelf is not reachable")
 
-  defp serve(conn, {:error, {_, message}}), do: send_resp(conn, 502, message)
-  defp serve(conn, {:ok, _}), do: send_resp(conn, 404, "not found")
+  defp serve(conn, {:error, {_, message}}, _), do: send_resp(conn, 502, message)
+  defp serve(conn, {:ok, _}, _), do: send_resp(conn, 404, "not found")
 
-  defp send_file_with_ranges(conn, path, size, etag, info) do
+  defp send_file_with_ranges(conn, path, size, etag, info, opts) do
     conn =
       conn
       |> put_resp_header("etag", etag)
@@ -52,7 +58,7 @@ defmodule ShelfWebWeb.FileController do
       |> put_resp_header("cache-control", "private, no-cache")
       |> put_resp_header("x-content-type-options", "nosniff")
       |> put_resp_content_type(info["contentType"] || "application/octet-stream", nil)
-      |> put_disposition(info["name"])
+      |> put_disposition(info["name"], if(opts[:download], do: "attachment", else: "inline"))
 
     cond do
       not_modified?(conn, etag) ->
@@ -76,15 +82,15 @@ defmodule ShelfWebWeb.FileController do
     end
   end
 
-  defp put_disposition(conn, nil), do: conn
+  defp put_disposition(conn, nil, _), do: conn
 
-  defp put_disposition(conn, name) do
+  defp put_disposition(conn, name, disposition) do
     safe = name |> String.replace(~r/[^\w.\- ]/u, "_")
 
     put_resp_header(
       conn,
       "content-disposition",
-      ~s(inline; filename="#{safe}"; filename*=UTF-8''#{URI.encode(name, &URI.char_unreserved?/1)})
+      ~s(#{disposition}; filename="#{safe}"; filename*=UTF-8''#{URI.encode(name, &URI.char_unreserved?/1)})
     )
   end
 

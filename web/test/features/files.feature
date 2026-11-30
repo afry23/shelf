@@ -55,6 +55,13 @@ Feature: Serving files and covers
       | bytes=0-5,10-20   |
       | bytes=abc         |
 
+  Scenario: A download is an attachment
+    Given the app has no token
+    And a library with the file "F1" of 1000 bytes, "book.pdf" of type "application/pdf"
+    When I request "/files/F1?download=true"
+    Then the answer status is 200
+    And the answer header "content-disposition" starts with "attachment; filename="
+
   Scenario: The ETag makes a repeat request cheap
     Given the app has no token
     And a library with the file "F1" of 1000 bytes, "book.pdf" of type "application/pdf"

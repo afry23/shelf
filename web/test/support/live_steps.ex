@@ -65,6 +65,10 @@ defmodule ShelfWeb.LiveSteps do
     assert ShelfWeb.LiveHelpers.text(view) =~ text
   end
 
+  defthen ~r/^the page does not show the text "(?<text>[^"]+)"$/, %{text: text}, %{view: view} do
+    refute ShelfWeb.LiveHelpers.text(view) =~ text
+  end
+
   defthen ~r/^the list "(?<list>[^"]+)" has (?<n>\d+) items$/, %{list: list, n: n}, %{view: view} do
     assert length(ShelfWeb.LiveHelpers.items(view, list)) == String.to_integer(n)
   end
@@ -87,7 +91,7 @@ defmodule ShelfWeb.LiveSteps do
     assert links == [href]
   end
 
-  defthen ~r/^the "(?<label>[^"]+)" button is (?<state>pressed|not pressed|shown|not shown|current)$/,
+  defthen ~r/^the "(?<label>[^"]+)" button is (?<state>pressed|not pressed|shown|not shown|current|disabled)$/,
           %{label: label, state: state},
           %{view: view} do
     base = ShelfWeb.LiveHelpers.button(label)
@@ -98,6 +102,7 @@ defmodule ShelfWeb.LiveSteps do
       "current" -> assert has_element?(view, base <> ~s([aria-current="page"]))
       "shown" -> assert has_element?(view, base)
       "not shown" -> refute has_element?(view, base)
+      "disabled" -> assert has_element?(view, base <> "[disabled]")
     end
   end
 
