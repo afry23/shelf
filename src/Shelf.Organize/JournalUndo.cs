@@ -58,6 +58,30 @@ public static class JournalUndo
         return null;
     }
 
+    /// <summary>Reverts one run by its ID (the name of its journal and of its folder in the trash), not only the last one (F-DUP-8).</summary>
+    /// <returns><c>null</c> if there is no such run, or it cannot be reverted (any more).</returns>
+    /// <exception cref="JournalException"/>
+    public static UndoResult? Restore(string root, string id)
+    {
+        root = FileJournal.Normalize(root);
+        if (id.Length == 0 || !id.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_'))
+        {
+            return null;
+        }
+
+        JournalRecovery.Recover(root);
+        var path = System.IO.Path.Combine(LibraryPaths.JournalDirectory(root), id + ".json");
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var data = JournalFormat.Parse(path);
+        return data.Undoable && data.State == JournalState.Finished && data.Ops.Any(o => o.Status == JournalOpStatus.Done)
+            ? Revert(root, path, data)
+            : null;
+    }
+
     private static UndoResult Revert(string root, string path, JournalData data)
     {
         var skipped = new List<UndoSkip>();

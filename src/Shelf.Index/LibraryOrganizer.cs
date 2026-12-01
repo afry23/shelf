@@ -89,6 +89,22 @@ public static class LibraryOrganizer
         return result;
     }
 
+    /// <summary>Reverts one run by its ID (F-DUP-8) and brings the index in line; <c>null</c> if there is no such run.</summary>
+    /// <exception cref="JournalException"/>
+    /// <exception cref="IndexException">There is no usable index.</exception>
+    public static UndoResult? Restore(string root, string id)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(root);
+        root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        var result = JournalUndo.Restore(root, id);
+        if (result is not null)
+        {
+            LibraryEditor.Reconcile(root);
+        }
+
+        return result;
+    }
+
     private static List<(Ulid Id, string Directory)> ListWorks(string root)
     {
         using var connection = IndexDatabase.OpenRead(IndexDatabase.PathFor(root));

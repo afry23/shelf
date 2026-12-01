@@ -44,6 +44,7 @@ public sealed record StatusResponse(int Protocol, string Version, int Works, int
 [JsonSerializable(typeof(OrganizePreview))]
 [JsonSerializable(typeof(OrganizeOutcome))]
 [JsonSerializable(typeof(UndoOutcome))]
+[JsonSerializable(typeof(TrashList))]
 [JsonSerializable(typeof(ReviewList))]
 [JsonSerializable(typeof(ReviewOutcome))]
 [JsonSerializable(typeof(TagMoveResult))]

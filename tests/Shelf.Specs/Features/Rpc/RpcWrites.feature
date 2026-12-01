@@ -284,3 +284,32 @@ Feature: Changing the library over rpc
       { "id": "01J9Z3K0000000000000000001" }
       """
     Then the rpc result field "year" is 2002
+
+  @F-DUP-8
+  Scenario: trash.list shows a deletion and trash.restore takes it back
+    When I call rpc "works.delete" with:
+      """
+      { "id": "01J9Z3K0000000000000000003" }
+      """
+    And I call rpc "trash.list"
+    Then the rpc result array "runs" has 1 entries
+    And the rpc result field "runs[0].label" is "delete"
+    And the rpc result field "runs[0].restorable" is true
+    When I remember the rpc result field "runs[0].id" as "run"
+    And I call rpc "trash.restore" with:
+      """
+      { "id": "<run>" }
+      """
+    Then the rpc answer is a success
+    When I call rpc "stats"
+    Then the rpc result field "works" is 3
+    When I call rpc "trash.list"
+    Then the rpc result array "runs" has 0 entries
+
+  @F-DUP-8
+  Scenario: trash.restore of an unknown entry is a conflict
+    When I call rpc "trash.restore" with:
+      """
+      { "id": "20200101T000000.000Z" }
+      """
+    Then the rpc answer is an error of the kind "NotFound"

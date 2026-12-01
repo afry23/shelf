@@ -411,6 +411,12 @@ public sealed record UndoSkipped(string Path, string Reason);
 
 public sealed record UndoOutcome(string Label, int Reverted, UndoSkipped[] Skipped);
 
+/// <summary>One deletion in the trash (F-DUP-8). <paramref name="At"/> is ISO 8601; <paramref name="Files"/> are the library paths the files came from.</summary>
+public sealed record TrashRunItem(string Id, string Label, string At, string[] Files, long Bytes, bool Restorable);
+
+/// <summary>What is in the trash, the newest deletion first (F-DUP-8).</summary>
+public sealed record TrashList(TrashRunItem[] Runs, int Files, long Bytes);
+
 /// <summary>A field that an online source would write into a work: <c>action</c> is <c>fill</c> or <c>overwrite</c>.</summary>
 public sealed record EnrichChange(string Field, string Action, string? Before, string After);
 
