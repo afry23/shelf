@@ -107,7 +107,7 @@ defmodule ShelfWebWeb.LibraryLive do
   # -- events
 
   @impl true
-  def handle_event("toggle", %{"field" => field, "value" => value}, socket) do
+  def handle_event("toggle", %{"field" => field, "choice" => value}, socket) do
     token = Query.filter_token(field, value)
     q = socket.assigns.q
     next = if Query.has?(q, token), do: Query.remove(q, token), else: Query.add(q, token)
@@ -744,7 +744,7 @@ defmodule ShelfWebWeb.LibraryLive do
                     type="button"
                     phx-click="toggle"
                     phx-value-field={field}
-                    phx-value-value={item["value"]}
+                    phx-value-choice={item["value"]}
                     aria-pressed={to_string(Query.has?(@q, Query.filter_token(field, item["value"])))}
                     aria-label={"#{label}: #{item["value"]}"}
                     class={[
