@@ -159,7 +159,7 @@ defmodule ShelfWebWeb.WorkLive do
   # -- events
 
   @impl true
-  def handle_event("status", %{"value" => status}, socket),
+  def handle_event("status", %{"choice" => status}, socket),
     do: {:noreply, patch(socket, %{"readStatus" => status})}
 
   def handle_event("rating", %{"stars" => stars}, socket) do
@@ -731,7 +731,7 @@ defmodule ShelfWebWeb.WorkLive do
               }
               type="button"
               phx-click="status"
-              phx-value-value={value}
+              phx-value-choice={value}
               aria-label={label}
               aria-pressed={to_string(@book["readStatus"] == value)}
               class={["btn btn-sm join-item flex-1", @book["readStatus"] == value && "btn-active"]}
