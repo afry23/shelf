@@ -25,7 +25,7 @@ The app reads `config.toml` from `/config/shelf-web/config.toml`, or from the fi
 | `server.port` | `SHELF_WEB_PORT`, `PORT` | `4000` | Port |
 | `server.bind` | `SHELF_WEB_BIND` | `127.0.0.1` | Address; anything that is not loopback needs a token |
 | `server.token` | `SHELF_WEB_TOKEN` | none | Access token |
-| `server.public_url` | `SHELF_WEB_PUBLIC_URL` | none | The address of the site behind a proxy, e.g. `https://shelf.home.lindien.de` ([howto-docker.md](howto-docker.md)) |
+| `server.public_url` | `SHELF_WEB_PUBLIC_URL` | none | The address of the site behind a proxy, e.g. `http://shelf.home.lindien.de` ([howto-docker.md](howto-docker.md)) |
 | `server.secret_key_base` | `SECRET_KEY_BASE` | none | Signs the session cookie; required in a release (`openssl rand -base64 48`) |
 | `shelf.binary` | `SHELF_BINARY` | `/app/shelf` | The shelf executable |
 | `shelf.library` | `SHELF_LIBRARY` | `/library` | The library folder |

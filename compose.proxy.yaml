@@ -3,7 +3,7 @@
 #
 #   docker compose -f compose.yaml -f compose.proxy.yaml up -d --build
 #
-# In .env zusätzlich: SHELF_WEB_PUBLIC_URL=https://shelf.home.lindien.de
+# In .env zusätzlich: SHELF_WEB_PUBLIC_URL=http://shelf.home.lindien.de
 #                     PROXY_NETWORK=<Netzwerk des nginx-proxy>   (Standard: proxy)
 # Das Netzwerk muss es schon geben: docker network ls
 
@@ -13,7 +13,7 @@ services:
     environment:
       VIRTUAL_HOST: shelf.home.lindien.de
       VIRTUAL_PORT: "4000"
-      SHELF_WEB_PUBLIC_URL: ${SHELF_WEB_PUBLIC_URL:-https://shelf.home.lindien.de}
+      SHELF_WEB_PUBLIC_URL: ${SHELF_WEB_PUBLIC_URL:-http://shelf.home.lindien.de}
     networks:
       - proxy
 

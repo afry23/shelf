@@ -53,9 +53,9 @@ The port is bound to `127.0.0.1`; use `"4000:4000"` in the file for access from 
 
 ## Behind a proxy (nginx)
 
-The app speaks plain HTTP. For a name like `shelf.home.lindien.de` and TLS, put a proxy in front. Two things must be right:
+The app speaks plain HTTP. For a name like `shelf.home.lindien.de`, put a proxy in front. The examples use plain HTTP; with TLS use `https://` in the address and `listen 443 ssl` in nginx. Two things must be right:
 
-1. **The app must know the address of the site.** Set `SHELF_WEB_PUBLIC_URL=https://shelf.home.lindien.de` (or `server.public_url` in `/config/shelf-web/config.toml`). The app then builds its links with that host and accepts the socket of a page only from that origin. Without it the app checks the origin against the address of the request, which is the proxy's, and the pages load but the live part (every click) does not connect.
+1. **The app must know the address of the site.** Set `SHELF_WEB_PUBLIC_URL=http://shelf.home.lindien.de` (or `server.public_url` in `/config/shelf-web/config.toml`). The app then builds its links with that host and accepts the socket of a page only from that origin. Without it the app checks the origin against the address of the request, which is the proxy's, and the pages load but the live part (every click) does not connect.
 2. **The proxy must pass the host name and the WebSocket, and must not limit uploads.** `Host` must stay the name of the site; the connection upgrade is needed for `/live`; an upload ("New work", "Add file") can be up to 2 GiB; a job page keeps its socket open for a long time.
 
 ### nginx-proxy (`nginxproxy/nginx-proxy`)
@@ -64,7 +64,7 @@ The app speaks plain HTTP. For a name like `shelf.home.lindien.de` and TLS, put 
 
 ```sh
 # .env, in addition to SHELF_WEB_TOKEN and SECRET_KEY_BASE
-SHELF_WEB_PUBLIC_URL=https://shelf.home.lindien.de
+SHELF_WEB_PUBLIC_URL=http://shelf.home.lindien.de
 PROXY_NETWORK=proxy            # the network that the proxy container is in: docker network ls
 
 docker compose -f compose.yaml -f compose.proxy.yaml up -d --build
@@ -79,15 +79,14 @@ proxy_read_timeout 3600s;       # the socket of a page stays open
 proxy_send_timeout 3600s;
 ```
 
-Reload the proxy afterwards (`docker exec <proxy> nginx -s reload`). TLS (a certificate for the name, for example from `acme-companion` or your own) is the proxy's business.
+Reload the proxy afterwards (`docker exec <proxy> nginx -s reload`). TLS is optional and the proxy's business (a certificate for the name, for example from `acme-companion`); then set `SHELF_WEB_PUBLIC_URL` to the `https://` address.
 
 ### Plain nginx
 
 ```nginx
 server {
-    listen 443 ssl;
+    listen 80;                                       # with TLS: listen 443 ssl; plus ssl_certificate and ssl_certificate_key
     server_name shelf.home.lindien.de;
-    # ssl_certificate ...; ssl_certificate_key ...;
 
     client_max_body_size 2g;
     proxy_request_buffering off;
@@ -106,7 +105,7 @@ server {
 }
 ```
 
-Keep the token: the proxy does not replace it. The session cookie is not marked `Secure`; the browser sends it over HTTPS only because the site is served over HTTPS.
+Keep the token: the proxy does not replace it. Without TLS the token and the session cookie cross the network in clear text; use this in a trusted network only. The session cookie is not marked `Secure`.
 
 ## Settings
 
