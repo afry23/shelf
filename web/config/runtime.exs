@@ -16,15 +16,27 @@ if config_env() in [:dev, :prod] do
 end
 
 if config_env() == :prod do
+  # Behind a proxy that terminates TLS the app is told the address of the site (`server.public_url`): the host name
+  # for the links, and the origin that the socket of a page may come from. Without it the address of the request
+  # is used (`:conn`), which is right when the browser reaches the app directly.
+  {url, check_origin} =
+    case settings.server.public_url do
+      nil ->
+        {[
+           host: System.get_env("PHX_HOST") || "localhost",
+           port: settings.server.port,
+           scheme: "http"
+         ], :conn}
+
+      public ->
+        {ShelfWeb.Config.endpoint_url(public), ShelfWeb.Config.check_origin(public)}
+    end
+
   config :shelf_web, ShelfWebWeb.Endpoint,
     server: true,
-    url: [
-      host: System.get_env("PHX_HOST") || "localhost",
-      port: settings.server.port,
-      scheme: "http"
-    ],
+    url: url,
     secret_key_base: settings.server.secret_key_base,
-    check_origin: :conn
+    check_origin: check_origin
 end
 
 if config_env() == :dev do

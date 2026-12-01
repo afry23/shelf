@@ -18,6 +18,8 @@ services:
     environment:
       SHELF_WEB_TOKEN: ${SHELF_WEB_TOKEN:?SHELF_WEB_TOKEN in .env setzen}
       SECRET_KEY_BASE: ${SECRET_KEY_BASE:?SECRET_KEY_BASE in .env setzen}
+      # Hinter einem Proxy: die Adresse der Seite, z. B. http://shelf.home.lindien.de (leer = direkt erreichbar).
+      SHELF_WEB_PUBLIC_URL: ${SHELF_WEB_PUBLIC_URL:-}
     volumes:
       # Bücher, index.db und Modelle. Ordner muss UID 10001 gehören (chown) oder named volume nehmen.
       - ${SHELF_LIBRARY:-./library}:/library

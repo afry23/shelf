@@ -7,17 +7,8 @@ import Config
 # before starting your production server.
 config :shelf_web, ShelfWebWeb.Endpoint, cache_static_manifest: "priv/static/cache_manifest.json"
 
-# Force using SSL in production. This also sets the "strict-security-transport" header,
-# known as HSTS. If you have a health check endpoint, you may want to exclude it below.
-# Note `:force_ssl` is required to be set at compile-time.
-config :shelf_web, ShelfWebWeb.Endpoint,
-  force_ssl: [
-    rewrite_on: [:x_forwarded_proto],
-    exclude: [
-      # paths: ["/health"],
-      hosts: ["localhost", "127.0.0.1"]
-    ]
-  ]
+# TLS is the job of the proxy in front of the app (docs/howto-docker.md): the app speaks plain HTTP, also on a LAN
+# address, so there is no `force_ssl` (it would redirect every request with another host than localhost).
 
 # Do not print debug messages in production
 config :logger, level: :info

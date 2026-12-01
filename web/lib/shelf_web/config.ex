@@ -9,7 +9,7 @@ defmodule ShelfWeb.Config do
   @default_path "/config/shelf-web/config.toml"
 
   @defaults %{
-    server: %{port: 4000, bind: "127.0.0.1", token: nil, secret_key_base: nil},
+    server: %{port: 4000, bind: "127.0.0.1", token: nil, secret_key_base: nil, public_url: nil},
     shelf: %{binary: "/app/shelf", library: "/library"},
     rpc: %{pool_size: 2, timeout_ms: 30_000},
     ui: %{page_size: 20, page_sizes: [20, 40, 60, 80, 100]},
@@ -22,6 +22,7 @@ defmodule ShelfWeb.Config do
     {:server, :bind, ["SHELF_WEB_BIND"], :string},
     {:server, :token, ["SHELF_WEB_TOKEN"], :string},
     {:server, :secret_key_base, ["SECRET_KEY_BASE"], :string},
+    {:server, :public_url, ["SHELF_WEB_PUBLIC_URL"], :string},
     {:shelf, :binary, ["SHELF_BINARY"], :string},
     {:shelf, :library, ["SHELF_LIBRARY"], :string},
     {:rpc, :pool_size, ["SHELF_WEB_POOL_SIZE"], :pos_int},
@@ -92,6 +93,24 @@ defmodule ShelfWeb.Config do
       {:ok, {0, 0, 0, 0, 0, 0, 0, 1}} -> true
       _ -> false
     end
+  end
+
+  @doc """
+  The address of the endpoint for a public URL (`https://shelf.home.example`): the app sits behind a proxy that
+  terminates TLS and passes the host name, so the app must not take its own address for the one of the site.
+  """
+  @spec endpoint_url(String.t()) :: keyword
+  def endpoint_url(public_url) do
+    uri = URI.parse(public_url)
+    [host: uri.host, scheme: uri.scheme, port: uri.port]
+  end
+
+  @doc "The origin that a socket may come from for a public URL: the site, with its scheme and a port that is not the usual one."
+  @spec check_origin(String.t()) :: [String.t()]
+  def check_origin(public_url) do
+    uri = URI.parse(public_url)
+    port = if uri.port == URI.default_port(uri.scheme), do: "", else: ":#{uri.port}"
+    ["#{uri.scheme}://#{uri.host}#{port}"]
   end
 
   @doc "The address as a tuple, for the endpoint."
@@ -178,6 +197,7 @@ defmodule ShelfWeb.Config do
     |> check(is_binary(config.shelf.library), "shelf.library must be a text")
     |> validate_page_sizes(config)
     |> validate_bind(config)
+    |> validate_public_url(config)
     |> validate_secret(config, opts)
   end
 
@@ -209,6 +229,22 @@ defmodule ShelfWeb.Config do
 
       true ->
         errors
+    end
+  end
+
+  defp validate_public_url(errors, %{server: %{public_url: nil}}), do: errors
+
+  defp validate_public_url(errors, %{server: %{public_url: url}}) do
+    uri = is_binary(url) && URI.parse(url)
+
+    if (uri && uri.scheme in ["http", "https"]) and uri.host not in [nil, ""] and
+         uri.path in [nil, "", "/"] and uri.query == nil and uri.fragment == nil do
+      errors
+    else
+      [
+        "server.public_url must be the address of the site, like https://shelf.example.org"
+        | errors
+      ]
     end
   end
 

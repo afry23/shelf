@@ -1,0 +1,23 @@
+# shelf hinter einem nginx-proxy (nginxproxy/nginx-proxy): kein Port nach außen, der Proxy erreicht den Container
+# über ein gemeinsames Netzwerk und leitet die Domain weiter. Zusammen mit compose.yaml benutzen:
+#
+#   docker compose -f compose.yaml -f compose.proxy.yaml up -d --build
+#
+# In .env zusätzlich: SHELF_WEB_PUBLIC_URL=http://shelf.home.lindien.de
+#                     PROXY_NETWORK=<Netzwerk des nginx-proxy>   (Standard: proxy)
+# Das Netzwerk muss es schon geben: docker network ls
+
+services:
+  shelf:
+    ports: !reset []
+    environment:
+      VIRTUAL_HOST: shelf.home.lindien.de
+      VIRTUAL_PORT: "4000"
+      SHELF_WEB_PUBLIC_URL: ${SHELF_WEB_PUBLIC_URL:-http://shelf.home.lindien.de}
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    name: ${PROXY_NETWORK:-proxy}
+    external: true
