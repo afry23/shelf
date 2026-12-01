@@ -208,6 +208,8 @@ internal sealed class RpcMethods
         t["review.dismiss"] = (s, p, _) => To(s.DismissReview(p.RequiredText("id")), json.ReviewOutcome);
         t["organize.preview"] = (s, p, _) => To(s.PreviewOrganize(p.Text("pattern")), json.OrganizePreview);
         t["organize.apply"] = (s, p, _) => To(s.ApplyOrganize(p.Has("pattern") ? p.RequiredText("pattern") : null), json.OrganizeOutcome);
+        t["trash.list"] = (s, _, _) => To(s.ListTrash(), json.TrashList);
+        t["trash.restore"] = (s, p, _) => To(s.RestoreTrash(p.RequiredText("id")), json.UndoOutcome);
         t["undo"] = (s, _, _) => To(s.UndoLast(), json.UndoOutcome);
 
         // ---- search, stats, doctor ----

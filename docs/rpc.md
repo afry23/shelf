@@ -90,6 +90,8 @@ The calls go into `LibraryService`, so a rule of the CLI is a rule of rpc. Resul
 | `review.list`, `review.accept`, `review.dismiss` | `id`, `into` | the queue, or the outcome |
 | `organize.preview`, `organize.apply` | `pattern` | the moves |
 | `undo` | | what was reverted |
+| `trash.list` | | `runs` (`id`, `label`, `at`, `files`, `bytes`, `restorable`), newest first, `files`, `bytes` |
+| `trash.restore` | `id` (of a run) | what was reverted, like `undo`; `NotFound` if the run is not in the trash or cannot be restored |
 | `search` | `q`, `mode` (`fulltext`, `semantic`, `hybrid`), `level`, `scope`, `limit` | `total`, `results` |
 | `stats`, `doctor` | | the counts, the integrity report |
 

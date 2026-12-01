@@ -60,6 +60,7 @@ defmodule ShelfWebWeb.Layouts do
             <li><a href="/organize">Organize</a></li>
             <li><a href="/stats">Stats</a></li>
             <li><a href="/doctor">Doctor</a></li>
+            <li><a href="/trash">Trash</a></li>
             <li><a href="/tools">Tools</a></li>
           </ul>
         </div>

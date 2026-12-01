@@ -244,6 +244,7 @@ Acceptance check (criterion 1, `Features/Grouping/Calibration.feature`): generat
 | F-DUP-5 | Interactive mode in the CLI and comparison view in the web UI. | M |
 | F-DUP-6 | Pairs can be marked as "not a duplicate". They are then not suggested again. The marking is stored in `book.json` (across works: on both sides as the other work's ID; within a work: as a file pair). | S |
 | F-DUP-7 | A single file or a whole work can be deleted on purpose: `shelf delete <work> [file]` (dry run unless `--yes`) and the work details in the web interface. It goes to `.shelf/trash/` like every deletion (F-DUP-4) and `shelf undo` brings it back. The last file of a work takes the work along (sidecar, cover, notes). Not offered via MCP. | M |
+| F-DUP-8 | What is in the trash can be seen and one deletion can be taken back, whatever came after it: `shelf trash list` (the newest deletion first, with its files) and `shelf trash restore <number>`; the web interface has a Trash page (F-APP-20). Restoring reverts the journal of that run, so no file is overwritten (a taken place is reported and kept) and the index follows. A deletion whose journal is gone (older than the last 50 runs, F-ORG-6) is listed but cannot be restored. Not offered via MCP. | S |
 
 ### 6.9 Scientific Papers
 
@@ -376,6 +377,8 @@ shelf tag add|rm|list|rename|merge        Manage tags
 shelf readlist add|rm|show                Manage the reading list (F-RLS-3)
 shelf link <work> <other> [--note ...]    Link two works by hand; shelf unlink / shelf links (F-LNK-2)
 shelf dupes [--interactive]               Find and clean up duplicates
+shelf trash list                          List what is in the trash, the newest deletion first
+shelf trash restore <number>              Take one deletion back out of the trash
 shelf trash empty [--yes]                 Delete the trash for good (dry run without --yes)
 shelf merge <a> <b> / split <work> <file>
 shelf add <work> <file> [--replace <file>] [--carry-notes] [--move]  Add a file to a work (new version); --replace trashes the old file
@@ -474,6 +477,7 @@ The web interface is a Phoenix LiveView app in `web/` (ADR 0023). It reads the l
 | F-APP-17 | The tab Highlights and notes on the page of a book and the page Highlights (F-ANN-10, F-ANN-9). | S |
 | F-APP-18 | The place of the reader is also posted in a request that survives the page (CSRF token and access token), because the socket may be gone when a page is closed. | S |
 | F-APP-19 | Responsive for desktop and tablet, light and dark mode. | M |
+| F-APP-20 | Trash: the deletions in the trash, the newest first, each with its files; one click takes a deletion back (F-DUP-8). Emptying the trash for good stays on the Tools page (F-APP-15). | S |
 | F-APP-20 | Keyboard control: `/` focuses the search, `j`/`k` moves through the books and results, `Enter` opens, `Escape` leaves. | S |
 | F-APP-21 | The facets series and type, the year in the grid and the order of the facet values (F-SRC-6 and the filter `series:`) behave as before the app; they are part of the library view. | S |
 | F-APP-22 | One container image holds shelf and the app; the library and the configuration are volumes (`docs/howto-docker.md`). | M |

@@ -77,6 +77,42 @@ public sealed partial class LibraryService
         }
     }
 
+    /// <summary>What is in the trash, grouped by the run that put it there (F-DUP-8).</summary>
+    public TrashList ListTrash()
+    {
+        try
+        {
+            var runs = TrashBrowser.List(root);
+            return new TrashList(
+                [.. runs.Select(r => new TrashRunItem(r.Id, r.Label, r.At.ToString("O", System.Globalization.CultureInfo.InvariantCulture), [.. r.Files], r.Bytes, r.Restorable))],
+                runs.Sum(r => r.Files.Count),
+                runs.Sum(r => r.Bytes));
+        }
+        catch (JournalException e)
+        {
+            throw new LibraryException(e.Message);
+        }
+    }
+
+    /// <summary>Takes one deletion back out of the trash (F-DUP-8), whatever came after it.</summary>
+    /// <exception cref="LibraryException">NotFound: no such entry in the trash, or it cannot be restored.</exception>
+    public UndoOutcome RestoreTrash(string id)
+    {
+        lock (_writeGate)
+        {
+            try
+            {
+                var result = LibraryOrganizer.Restore(root, id)
+                    ?? throw new LibraryException($"no such entry in the trash: {id}", LibraryErrorKind.NotFound);
+                return new UndoOutcome(result.Label, result.Reverted, [.. result.Skipped.Select(s => new UndoSkipped(s.Path, s.Reason))]);
+            }
+            catch (Exception e) when (e is IndexException or JournalException)
+            {
+                throw new LibraryException(e.Message);
+            }
+        }
+    }
+
     private string? NextUndo()
     {
         try

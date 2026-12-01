@@ -42,7 +42,7 @@ defmodule ShelfWeb.Rpc do
     annotations.add annotations.update annotations.delete
     duplicates.keep duplicates.trash duplicates.ignore duplicates.ignoreProbable
     tags.rename tags.merge savedSearches.save savedSearches.remove review.accept review.dismiss
-    organize.apply undo)
+    organize.apply undo trash.restore)
 
   @doc "The methods that change the library."
   def writes, do: @writes
