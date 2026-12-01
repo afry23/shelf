@@ -43,7 +43,7 @@ defmodule ShelfWebWeb.SearchLive do
   defp put_if(map, false, _key, _value), do: map
 
   @impl true
-  def handle_event("mode", %{"value" => mode}, socket),
+  def handle_event("mode", %{"choice" => mode}, socket),
     do:
       {:noreply,
        patch(socket,
@@ -51,10 +51,10 @@ defmodule ShelfWebWeb.SearchLive do
          level: if(mode == "fulltext", do: nil, else: socket.assigns.level)
        )}
 
-  def handle_event("scope", %{"value" => scope}, socket),
+  def handle_event("scope", %{"choice" => scope}, socket),
     do: {:noreply, patch(socket, scope: if(scope == "title", do: "title"), level: nil)}
 
-  def handle_event("level", %{"value" => level}, socket),
+  def handle_event("level", %{"choice" => level}, socket),
     do: {:noreply, patch(socket, level: if(level == "work", do: nil, else: level))}
 
   defp patch(socket, changes) do
@@ -170,7 +170,7 @@ defmodule ShelfWebWeb.SearchLive do
         :for={{value, name} <- @options}
         type="button"
         phx-click={@event}
-        phx-value-value={value}
+        phx-value-choice={value}
         aria-label={name}
         aria-pressed={to_string(@current == value)}
         class={["btn btn-sm join-item", @current == value && "btn-active"]}
