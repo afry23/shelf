@@ -105,3 +105,11 @@
 [data-phx-session], [data-phx-teleported-src] { display: contents }
 
 /* This file is for your main application CSS */
+
+/* The reader in full screen fills the screen. */
+#reader:fullscreen {
+  height: 100dvh;
+  width: 100vw;
+  border: 0;
+  border-radius: 0;
+}

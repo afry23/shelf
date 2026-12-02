@@ -44,7 +44,7 @@ Without a token the app binds to loopback only. With a token, send `?token=…` 
 ## What it does
 
 - **Library, Search, a book:** the views of the old interface, with the state in the address. Several books can be ticked and changed together with a preview.
-- **Reader:** EPUB (foliate-js), PDF (pdf.js) and articles (Markdown). The notes panel, the highlights, the bookmarks and the quotes are kept through shelf.
+- **Reader:** EPUB (foliate-js), PDF (pdf.js) and articles (Markdown). The notes panel, the highlights, the bookmarks and the quotes are kept through shelf. The toolbar uses icon buttons (Heroicons, each with an accessible name and tooltip); the reader switches to full screen with the button at the right end of the toolbar (Esc leaves it).
 - **Review, Duplicates, Organize, Tags, Reading list, Highlights, Statistics, Doctor.**
 - **Tools and Jobs:** reindex, scan, covers, embeddings, import and the install of the model run as jobs with progress and a stop button; reindex, scan and import lock the writes while they run. The trash, the cite keys, a BibTeX file and the download of all notes are on the Tools page.
 - **Keys:** `/` goes to the search field, `j` and `k` move through the books, `Enter` opens, `Escape` leaves.

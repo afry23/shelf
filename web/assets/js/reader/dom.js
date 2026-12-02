@@ -19,6 +19,21 @@ export function button(label, onclick, attrs = {}) {
   return h("button", {type: "button", class: "btn btn-sm", "aria-label": attrs["aria-label"] || label, onclick, ...attrs}, label)
 }
 
+/** An icon of heroicons (the class name must stand in the source whole, so that Tailwind finds it): icon("hero-bookmark"). */
+export function icon(name) {
+  return h("span", {class: `${name} size-4 shrink-0`, "aria-hidden": "true"})
+}
+
+/** A button that shows an icon; `label` is its name for screen readers and its tooltip. */
+export function iconButton(name, label, onclick, attrs = {}) {
+  return h("button", {type: "button", class: "btn btn-sm btn-square", "aria-label": label, title: label, onclick, ...attrs}, icon(name))
+}
+
+/** Swaps the icon of an icon button. */
+export function setIcon(buttonElement, name) {
+  buttonElement.replaceChildren(icon(name))
+}
+
 export const colors = {
   yellow: "#e9c46a",
   green: "#7fb685",
