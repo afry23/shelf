@@ -32,9 +32,11 @@ export async function openEpub({root, send, leave, url, name, locator, citable, 
 
   // -- toolbar
   const percent = h("span", {role: "status", class: "opacity-70"}, "0%")
-  const prev = iconButton("hero-chevron-left", "Previous page", () => turn(false), {disabled: true})
-  const next = iconButton("hero-chevron-right", "Next page", () => turn(true), {disabled: true})
-  frame.group(prev, next, percent)
+  // The page turn buttons stand left and right of the text, where the thumbs reach them.
+  const edge = "btn btn-ghost absolute inset-y-0 z-10 h-full min-h-0 w-10 rounded-none p-0 opacity-50 hover:opacity-100 focus-visible:opacity-100 disabled:bg-transparent disabled:opacity-20"
+  const prev = iconButton("hero-chevron-left", "Previous page", () => turn(false), {disabled: true, class: `${edge} left-0`})
+  const next = iconButton("hero-chevron-right", "Next page", () => turn(true), {disabled: true, class: `${edge} right-0`})
+  frame.group(percent)
 
   const sizeLabel = h("span", {class: "opacity-70"}, "Text 100%")
   const smaller = iconButton("hero-magnifying-glass-minus", "Smaller text", () => setSize(size - sizes.step))
@@ -71,8 +73,8 @@ export async function openEpub({root, send, leave, url, name, locator, citable, 
 
   // -- the book
   const element = document.createElement("foliate-view")
-  element.style.cssText = "position:absolute;inset:0"
-  frame.surface.append(element)
+  element.style.cssText = "position:absolute;inset:0 2.5rem"
+  frame.surface.append(prev, element, next)
 
   function styles() {
     const t = themes[theme]
