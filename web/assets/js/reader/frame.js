@@ -1,4 +1,4 @@
-import {h, button, colors} from "./dom.js"
+import {h, iconButton, setIcon, colors} from "./dom.js"
 
 /**
  * The frame around a reader: a toolbar above, a panel at the side (contents, display, search results) and the surface
@@ -10,15 +10,35 @@ export function createFrame(root, {background} = {}) {
   const panel = h("aside", {class: "hidden w-72 shrink-0 overflow-auto border-r border-base-300 p-3 text-sm"})
   const surface = h("div", {class: "relative min-w-0 flex-1", style: background ? {background} : {}})
   const body = h("div", {class: "flex min-h-0 flex-1"}, panel, surface)
-  root.classList.add("flex", "flex-col")
+  root.classList.add("flex", "flex-col", "bg-base-100")
   root.append(bar, body)
+
+  // The whole reader (toolbar, panel, surface) goes to full screen; Esc leaves it.
+  const fullscreen = iconButton("hero-arrows-pointing-out", "Enter full screen", () => toggleFullscreen(), {class: "btn btn-sm btn-square ml-auto"})
+  function toggleFullscreen() {
+    if (document.fullscreenElement === root) void document.exitFullscreen()
+    else void root.requestFullscreen?.()
+  }
+  function showFullscreen() {
+    const on = document.fullscreenElement === root
+    setIcon(fullscreen, on ? "hero-arrows-pointing-in" : "hero-arrows-pointing-out")
+    const label = on ? "Exit full screen" : "Enter full screen"
+    fullscreen.setAttribute("aria-label", label)
+    fullscreen.title = label
+    fullscreen.setAttribute("aria-pressed", String(on))
+  }
+  if (document.fullscreenEnabled) {
+    bar.append(fullscreen)
+    document.addEventListener("fullscreenchange", showFullscreen)
+  }
+  const add = (element) => (document.fullscreenEnabled ? bar.insertBefore(element, fullscreen) : bar.append(element))
 
   return {
     bar,
     surface,
     group(...items) {
       const group = h("span", {class: "flex items-center gap-1"}, ...items)
-      bar.append(group)
+      add(group)
       return group
     },
     setBackground(color) {
@@ -47,9 +67,8 @@ export function createFrame(root, {background} = {}) {
     /** The bar for a selection: highlight, copy as quote, and the marker colors. */
     selectionBar({citable, onHighlight, onCite}) {
       let color = "yellow"
-      const highlight = button("Highlight", onHighlight, {"aria-label": "Highlight", disabled: true, class: "btn btn-sm"})
-      const cite = button("Quote", onCite, {
-        "aria-label": "Copy as quote",
+      const highlight = iconButton("hero-pencil", "Highlight", onHighlight, {disabled: true})
+      const cite = iconButton("hero-clipboard-document", "Copy as quote", onCite, {
         disabled: true,
         title: citable ? "Copy as quote: the passage with its cite key and place" : "Copy as quote (set a cite key on the book page first)",
       })
@@ -78,7 +97,7 @@ export function createFrame(root, {background} = {}) {
     },
     status() {
       const el = h("span", {role: "status", class: "opacity-70"})
-      bar.append(el)
+      add(el)
       return el
     },
   }

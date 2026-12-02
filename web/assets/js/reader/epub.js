@@ -1,6 +1,6 @@
 import "foliate-js/view.js"
 import {Overlayer} from "foliate-js/overlayer.js"
-import {h, button, colors} from "./dom.js"
+import {h, iconButton, setIcon, colors} from "./dom.js"
 import {createFrame} from "./frame.js"
 import {createProgress} from "./progress.js"
 
@@ -32,17 +32,21 @@ export async function openEpub({root, send, leave, url, name, locator, citable, 
 
   // -- toolbar
   const percent = h("span", {role: "status", class: "opacity-70"}, "0%")
-  const prev = button("‹", () => turn(false), {"aria-label": "Previous page", title: "Previous page", disabled: true})
-  const next = button("›", () => turn(true), {"aria-label": "Next page", title: "Next page", disabled: true})
+  const prev = iconButton("hero-chevron-left", "Previous page", () => turn(false), {disabled: true})
+  const next = iconButton("hero-chevron-right", "Next page", () => turn(true), {disabled: true})
   frame.group(prev, next, percent)
 
   const sizeLabel = h("span", {class: "opacity-70"}, "Text 100%")
-  const smaller = button("A−", () => setSize(size - sizes.step), {"aria-label": "Smaller text", title: "Smaller text"})
-  const larger = button("A+", () => setSize(size + sizes.step), {"aria-label": "Larger text", title: "Larger text"})
+  const smaller = iconButton("hero-magnifying-glass-minus", "Smaller text", () => setSize(size - sizes.step))
+  const larger = iconButton("hero-magnifying-glass-plus", "Larger text", () => setSize(size + sizes.step))
   frame.group(smaller, larger, sizeLabel)
 
   const themeButtons = Object.entries(themes).map(([key, t]) =>
-    h("button", {type: "button", class: "btn btn-sm", "aria-pressed": String(key === theme), onclick: () => setTheme(key)}, t.label),
+    h(
+      "button",
+      {type: "button", class: "btn btn-sm btn-square", "aria-label": `${t.label} theme`, title: `${t.label} theme`, "aria-pressed": String(key === theme), onclick: () => setTheme(key)},
+      h("span", {class: "size-4 rounded-full border border-base-content/40", style: {background: t.background}, "aria-hidden": "true"}),
+    ),
   )
   frame.group(...themeButtons)
 
@@ -51,11 +55,11 @@ export async function openEpub({root, send, leave, url, name, locator, citable, 
   search.addEventListener("keydown", (e) => e.key === "Enter" && runSearch())
   frame.group(search, searchStatus)
 
-  const contentsButton = button("Contents", () => showContents(), {"aria-label": "Contents", "aria-expanded": "false", class: "btn btn-sm hidden"})
-  const displayButton = button("Display", () => showDisplay(), {"aria-label": "Display", title: "Display: pages, scroll and text width", disabled: true})
+  const contentsButton = iconButton("hero-list-bullet", "Contents", () => showContents(), {"aria-expanded": "false", class: "btn btn-sm btn-square hidden"})
+  const displayButton = iconButton("hero-adjustments-horizontal", "Display: pages, scroll and text width", () => showDisplay(), {"aria-label": "Display", disabled: true})
   frame.group(contentsButton, displayButton)
 
-  const bookmarkButton = button("Bookmark", () => here && send("bookmark", {locator: here}), {"aria-label": "Add bookmark", "aria-pressed": "false", disabled: true})
+  const bookmarkButton = iconButton("hero-bookmark", "Add bookmark", () => here && send("bookmark", {locator: here}), {"aria-pressed": "false", disabled: true})
   frame.group(bookmarkButton)
 
   const selection = frame.selectionBar({
@@ -273,6 +277,8 @@ export async function openEpub({root, send, leave, url, name, locator, citable, 
     const bookmarked = items.some((a) => a.kind === "bookmark" && a.locator === here)
     bookmarkButton.setAttribute("aria-pressed", String(bookmarked))
     bookmarkButton.setAttribute("aria-label", bookmarked ? "Remove bookmark" : "Add bookmark")
+    bookmarkButton.title = bookmarkButton.getAttribute("aria-label")
+    setIcon(bookmarkButton, bookmarked ? "hero-bookmark-solid" : "hero-bookmark")
     bookmarkButton.disabled = !here
   }
 

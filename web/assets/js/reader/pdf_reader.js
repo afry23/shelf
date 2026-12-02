@@ -1,6 +1,6 @@
 import {getDocument, GlobalWorkerOptions} from "pdfjs-dist"
 import {EventBus, PDFFindController, PDFLinkService, PDFViewer} from "pdfjs-dist/web/pdf_viewer.mjs"
-import {h, button, colors} from "./dom.js"
+import {h, iconButton, setIcon, colors} from "./dom.js"
 import {createFrame} from "./frame.js"
 import {createProgress} from "./progress.js"
 
@@ -40,8 +40,8 @@ export async function openPdf({root, send, leave, url, locator, citable, notes, 
   const clamp = (n) => Math.min(Math.max(1, n), Math.max(1, pages))
 
   // -- toolbar
-  const prev = button("‹", () => viewer.previousPage(), {"aria-label": "Previous page", title: "Previous page", disabled: true})
-  const next = button("›", () => viewer.nextPage(), {"aria-label": "Next page", title: "Next page", disabled: true})
+  const prev = iconButton("hero-chevron-left", "Previous page", () => viewer.previousPage(), {disabled: true})
+  const next = iconButton("hero-chevron-right", "Next page", () => viewer.nextPage(), {disabled: true})
   const pageInput = h("input", {class: "input input-bordered input-sm w-16", "aria-label": "Page", inputmode: "numeric", disabled: true})
   pageInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && pages > 0) {
@@ -55,23 +55,23 @@ export async function openPdf({root, send, leave, url, locator, citable, notes, 
 
   const scaleLabel = h("span", {class: "opacity-70"}, "Fit width")
   frame.group(
-    button("−", () => viewer.decreaseScale(), {"aria-label": "Zoom out", title: "Zoom out"}),
-    button("+", () => viewer.increaseScale(), {"aria-label": "Zoom in", title: "Zoom in"}),
-    button("Fit", () => (viewer.currentScaleValue = "page-width"), {"aria-label": "Fit width", title: "Fit width"}),
+    iconButton("hero-magnifying-glass-minus", "Zoom out", () => viewer.decreaseScale()),
+    iconButton("hero-magnifying-glass-plus", "Zoom in", () => viewer.increaseScale()),
+    iconButton("hero-arrows-right-left", "Fit width", () => (viewer.currentScaleValue = "page-width")),
     scaleLabel,
   )
 
   const search = h("input", {type: "search", class: "input input-bordered input-sm", "aria-label": "Search in this book", placeholder: "Search in this book", disabled: true})
-  const prevMatch = button("↑", () => find(true, true), {"aria-label": "Previous match", disabled: true})
-  const nextMatch = button("↓", () => find(true), {"aria-label": "Next match", disabled: true})
+  const prevMatch = iconButton("hero-chevron-up", "Previous match", () => find(true, true), {disabled: true})
+  const nextMatch = iconButton("hero-chevron-down", "Next match", () => find(true), {disabled: true})
   const searchStatus = h("span", {role: "status", class: "opacity-70"})
   search.addEventListener("keydown", (e) => e.key === "Enter" && find(false))
   frame.group(search, prevMatch, nextMatch, searchStatus)
 
-  const contentsButton = button("Contents", () => showOutline(), {"aria-label": "Contents", "aria-expanded": "false", class: "btn btn-sm hidden"})
+  const contentsButton = iconButton("hero-list-bullet", "Contents", () => showOutline(), {"aria-expanded": "false", class: "btn btn-sm btn-square hidden"})
   frame.group(contentsButton)
 
-  const bookmarkButton = button("Bookmark", () => send("bookmark", {locator: `page=${page}`}), {"aria-label": "Add bookmark", "aria-pressed": "false", disabled: true})
+  const bookmarkButton = iconButton("hero-bookmark", "Add bookmark", () => send("bookmark", {locator: `page=${page}`}), {"aria-pressed": "false", disabled: true})
   frame.group(bookmarkButton)
 
   const selection = frame.selectionBar({
@@ -129,6 +129,8 @@ export async function openPdf({root, send, leave, url, locator, citable, notes, 
     const bookmarked = items.some((a) => a.kind === "bookmark" && a.locator === `page=${page}`)
     bookmarkButton.setAttribute("aria-pressed", String(bookmarked))
     bookmarkButton.setAttribute("aria-label", bookmarked ? "Remove bookmark" : "Add bookmark")
+    bookmarkButton.title = bookmarkButton.getAttribute("aria-label")
+    setIcon(bookmarkButton, bookmarked ? "hero-bookmark-solid" : "hero-bookmark")
     bookmarkButton.disabled = pages === 0
   }
 
