@@ -10,7 +10,7 @@ const themes = {
   sepia: {label: "Sepia", background: "#f4ecd8", color: "#433422", link: "#6b4a1e"},
 }
 const sizes = {min: 70, max: 200, step: 10}
-const measures = {narrow: {label: "Narrow", pixels: 560}, medium: {label: "Medium", pixels: 720}, wide: {label: "Wide", pixels: 960}}
+const measures = {narrow: {label: "Narrow", pixels: 560}, medium: {label: "Medium", pixels: 720}, wide: {label: "Wide", pixels: 960}, full: {label: "Full", pixels: null}}
 
 /** The reader of an EPUB (foliate-js): pages or a scroll, themes, size, contents, search, highlights and bookmarks. */
 export async function openEpub({root, send, leave, url, name, locator, citable, notes, onSelectNote}) {
@@ -108,8 +108,22 @@ export async function openEpub({root, send, leave, url, name, locator, citable, 
     if (!view?.renderer) return
     view.renderer.setAttribute("flow", flow)
     view.renderer.setAttribute("max-column-count", String(columns))
-    view.renderer.setAttribute("max-inline-size", `${measures[measure].pixels}px`)
+    view.renderer.setAttribute("max-inline-size", `${inlineSize()}px`)
   }
+
+  // Full width: a column as wide as the reader allows for the pages shown side by side.
+  function inlineSize() {
+    const pixels = measures[measure].pixels
+    if (pixels) return pixels
+    const width = element.getBoundingClientRect().width || root.clientWidth
+    return Math.max(320, Math.floor(width / (flow === "paginated" ? columns : 1)))
+  }
+
+  // A panel that opens or a window that changes size changes the room of the book.
+  const resized = new ResizeObserver(() => {
+    if (measure === "full") layout()
+  })
+  resized.observe(frame.surface)
 
   // The paginator ignores a turn while it still settles the last one; a click that came too early is repeated.
   async function turn(forward) {
@@ -290,7 +304,10 @@ export async function openEpub({root, send, leave, url, name, locator, citable, 
     if (!response.ok) throw new Error(`the server answered ${response.status}`)
     const blob = await response.blob()
     await element.open(new File([blob], name, {type: "application/epub+zip"}))
-    if (destroyed) return {destroy() {}, setAnnotations() {}, go() {}, quote() {}}
+    if (destroyed) {
+      resized.disconnect()
+      return {destroy() {}, setAnnotations() {}, go() {}, quote() {}}
+    }
     view = element
     let wanted
     try {
@@ -347,6 +364,7 @@ export async function openEpub({root, send, leave, url, name, locator, citable, 
     },
     destroy() {
       destroyed = true
+      resized.disconnect()
       progress.close()
       view = null
       element.close?.()
