@@ -32,6 +32,10 @@ defmodule ShelfWebWeb.Layouts do
     default: true,
     doc: "false for a page that is no LiveView (no live job badge)"
 
+  attr :wide, :boolean,
+    default: false,
+    doc: "true for a page that takes the whole width of the window (the reader)"
+
   attr :current_scope, :map,
     default: nil,
     doc: "the current [scope](https://phoenix.hexdocs.pm/scopes.html)"
@@ -85,7 +89,7 @@ defmodule ShelfWebWeb.Layouts do
     </header>
 
     <main class="px-4 py-8 sm:px-6 lg:px-8">
-      <div class="mx-auto max-w-6xl space-y-4">
+      <div class={["mx-auto space-y-4", if(@wide, do: "max-w-none", else: "max-w-6xl")]}>
         {render_slot(@inner_block)}
       </div>
     </main>

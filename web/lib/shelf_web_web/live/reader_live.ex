@@ -120,7 +120,7 @@ defmodule ShelfWebWeb.ReaderLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash}>
+    <Layouts.app flash={@flash} wide={@phase == :ready and @article == nil}>
       <%= case @phase do %>
         <% :ready -> %>
           <div class="space-y-3">
@@ -156,7 +156,7 @@ defmodule ShelfWebWeb.ReaderLive do
                 </article>
               </section>
 
-              <aside aria-label="Notes" class="w-full space-y-3 lg:w-80">
+              <aside aria-label="Notes" class="w-full space-y-3 lg:w-72 lg:flex-none 2xl:w-80">
                 <h2 class="text-lg font-semibold">Notes</h2>
                 <%= if @note_adding do %>
                   <form id="note-add-form" phx-submit="note_add" class="grid gap-2">

@@ -81,6 +81,11 @@ defmodule ShelfWeb.ReaderFeatureTest do
     assert LazyHTML.attribute(reader(view), "data-progress") == [locator]
   end
 
+  defthen ~r/^the page is as wide as the window$/, _vars, %{view: view} do
+    assert page(view) |> LazyHTML.query("main > div.max-w-none") |> Enum.count() == 1
+    :ok
+  end
+
   # -- the article
 
   defp article(view), do: page(view) |> LazyHTML.query("article")

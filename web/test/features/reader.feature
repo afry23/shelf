@@ -20,6 +20,17 @@ Feature: The reader and the notes
     Then the reader shows the format "pdf" of the file "01J9Z3K0000000000000000002~es.pdf"
     And the reader starts at "page=12"
 
+  Scenario Outline: The reader takes the width of the window
+    Given the app has no token
+    And the sample works
+    When I open "<address>"
+    Then the page is as wide as the window
+
+    Examples:
+      | address                                 |
+      | /read/01J9Z3K0000000000000000001~kp.epub |
+      | /read/01J9Z3K0000000000000000002~es.pdf  |
+
   Scenario Outline: A file that is not in the library
     Given the app has no token
     And the sample works
