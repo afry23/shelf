@@ -110,6 +110,28 @@ Feature: A book and its details
     Then the "Remove tag architektur/ddd" button is shown
     And the "Add tag architektur/ddd" button is not shown
 
+  Scenario Outline: The tags of the library are offered while a tag is typed
+    Given the app has no token
+    And the sample works
+    And the library has the tags "<known>"
+    When I open "/works/01J9Z3K0000000000000000001"
+    Then the field "Add a tag" offers the tags "<offered>"
+
+    Examples:
+      | known                                      | offered                |
+      | cloud/kubernetes, devops, architektur/ddd  | architektur/ddd        |
+      | cloud, cloud/kubernetes, cloud/azure       | cloud, cloud/azure     |
+      | cloud/kubernetes, devops                   |                        |
+
+  Scenario: A tag that was added is no longer offered
+    Given the app has no token
+    And the sample works
+    And the library has the tags "cloud/kubernetes, devops, architektur/ddd"
+    And I opened "/works/01J9Z3K0000000000000000001"
+    When I add the tag "architektur/ddd"
+    Then the "Remove tag architektur/ddd" button is shown
+    And the field "Add a tag" offers the tags ""
+
   Scenario: The details are edited
     Given the app has no token
     And the sample works

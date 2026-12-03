@@ -52,6 +52,60 @@ defmodule ShelfWeb.WorkFeatureTest do
     :ok
   end
 
+  defgiven ~r/^the library has the tags "(?<tags>[^"]*)"$/, %{tags: tags}, _state do
+    paths = split_list(tags)
+
+    node = fn node, path ->
+      %{
+        "name" => path |> String.split("/") |> List.last(),
+        "path" => path,
+        "works" => 1,
+        "direct" => 1,
+        "children" => for(p <- paths, parent(p) == path, do: node.(node, p))
+      }
+    end
+
+    put_fixture("tags.list", %{
+      "result" => %{
+        "tags" => length(paths),
+        "roots" => for(p <- paths, parent(p) not in paths, do: node.(node, p))
+      }
+    })
+
+    :ok
+  end
+
+  defthen ~r/^the field "(?<label>[^"]+)" offers the tags "(?<tags>[^"]*)"$/,
+          %{label: label, tags: tags},
+          %{view: view} do
+    html = page(view)
+
+    [list] =
+      html |> LazyHTML.query(~s(input[aria-label="#{label}"])) |> LazyHTML.attribute("list")
+
+    offered =
+      html
+      |> LazyHTML.query(~s(datalist##{list} option))
+      |> LazyHTML.attribute("value")
+
+    assert offered == split_list(tags)
+    :ok
+  end
+
+  defp split_list(text),
+    do:
+      text
+      |> String.split(",", trim: true)
+      |> Enum.map(&String.trim/1)
+      |> Enum.reject(&(&1 == ""))
+
+  defp parent(path) do
+    case String.split(path, "/") do
+      [_] -> nil
+      parts -> parts |> Enum.drop(-1) |> Enum.join("/")
+    end
+  end
+
   defwhen ~r/^I add the tag "(?<tag>[^"]*)"$/, %{tag: tag}, %{view: view} do
     view |> form("#tag-form", %{"tag" => tag}) |> render_submit()
     :ok
