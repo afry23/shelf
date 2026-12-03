@@ -717,7 +717,7 @@ defmodule Fake do
     fixtures = fixtures()
 
     if Notes.handles?(method, fixtures) do
-      IO.puts(JSON.encode!(Notes.call(id, method, params, fixtures)))
+      IO.puts(encode(Notes.call(id, method, params, fixtures)))
       loop()
     else
       handle_works(id, method, params, fixtures)
@@ -726,7 +726,7 @@ defmodule Fake do
 
   defp handle_works(id, method, params, fixtures) do
     if Works.handles?(method, fixtures) do
-      IO.puts(JSON.encode!(Works.call(id, method, params, fixtures)))
+      IO.puts(encode(Works.call(id, method, params, fixtures)))
       loop()
     else
       respond(id, method, params, fixtures)
@@ -748,10 +748,20 @@ defmodule Fake do
         System.halt(3)
 
       reply ->
-        IO.puts(JSON.encode!(reply))
+        IO.puts(encode(reply))
         loop()
     end
   end
+
+  # shelf leaves out a field whose value is null (RpcJson: WhenWritingNull), so the fake does too: the app must not
+  # count on a key that is there with nil.
+  defp encode(reply), do: JSON.encode!(drop_nils(reply))
+
+  defp drop_nils(map) when is_map(map),
+    do: for({k, v} <- map, v != nil, into: %{}, do: {k, drop_nils(v)})
+
+  defp drop_nils(list) when is_list(list), do: Enum.map(list, &drop_nils/1)
+  defp drop_nils(other), do: other
 end
 
 defmodule Run do

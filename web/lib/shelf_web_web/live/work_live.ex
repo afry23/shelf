@@ -531,10 +531,11 @@ defmodule ShelfWebWeb.WorkLive do
     end)
   end
 
-  defp added_text(%{"replaced" => nil, "file" => file}), do: "Added #{file}."
-
-  defp added_text(%{"replaced" => old, "file" => file}),
+  # shelf leaves "replaced" out when no file was replaced.
+  defp added_text(%{"replaced" => old, "file" => file}) when is_binary(old),
     do: "Added #{file} and moved #{old} to the trash."
+
+  defp added_text(%{"file" => file}), do: "Added #{file}."
 
   defp pdf_files(book),
     do: Enum.filter(book["files"], &(&1["format"] == "pdf" and &1["role"] == "book"))

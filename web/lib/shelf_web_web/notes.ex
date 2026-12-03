@@ -280,10 +280,11 @@ defmodule ShelfWebWeb.Notes do
   defp label_of(%{"kind" => "bookmark", "locator" => l}), do: Format.place_name(l)
   defp label_of(a), do: a["id"]
 
-  defp edit_label(%{"kind" => "bookmark", "note" => nil}), do: "Add label"
-  defp edit_label(%{"kind" => "bookmark"}), do: "Edit label"
-  defp edit_label(%{"note" => nil}), do: "Add note"
-  defp edit_label(_), do: "Edit note"
+  # shelf leaves "note" out when there is none.
+  defp edit_label(%{"kind" => "bookmark"} = a),
+    do: if(a["note"], do: "Edit label", else: "Add label")
+
+  defp edit_label(a), do: if(a["note"], do: "Edit note", else: "Add note")
 
   defp delete_label(%{"kind" => "highlight"}), do: "Delete highlight"
   defp delete_label(%{"kind" => "bookmark"}), do: "Delete bookmark"
