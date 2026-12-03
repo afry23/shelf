@@ -39,6 +39,7 @@ defmodule ShelfWebWeb.WorkLive do
        draft: %{},
        save_error: nil,
        offered: [],
+       known_tags: [],
        tab: nil,
        similar: [],
        links: [],
@@ -91,6 +92,7 @@ defmodule ShelfWebWeb.WorkLive do
           load_error: nil,
           page_title: book["title"],
           offered: offered_tags(id, book),
+          known_tags: known_tags(),
           similar: similar_books(id),
           links: links(id),
           note_names: Map.new(book["files"], &{&1["id"], &1["name"]})
@@ -111,7 +113,8 @@ defmodule ShelfWebWeb.WorkLive do
         assign(socket,
           book: book,
           page_title: book["title"],
-          offered: offered_tags(socket.assigns.id, book)
+          offered: offered_tags(socket.assigns.id, book),
+          known_tags: known_tags()
         )
 
       {:error, {_, message}} ->
@@ -155,6 +158,16 @@ defmodule ShelfWebWeb.WorkLive do
       _ -> []
     end
   end
+
+  # Every tag of the library, for the suggestions while a tag is typed.
+  defp known_tags do
+    case Rpc.call("tags.list", %{}) do
+      {:ok, %{"roots" => roots}} -> roots |> Enum.flat_map(&tag_paths/1) |> Enum.sort()
+      _ -> []
+    end
+  end
+
+  defp tag_paths(node), do: [node["path"] | Enum.flat_map(node["children"] || [], &tag_paths/1)]
 
   # -- events
 
@@ -928,8 +941,12 @@ defmodule ShelfWebWeb.WorkLive do
                 aria-label="Add a tag"
                 placeholder="Add a tag"
                 autocomplete="off"
+                list="known-tags"
                 class="input input-bordered input-sm"
               />
+              <datalist id="known-tags">
+                <option :for={tag <- @known_tags -- @book["tags"]} value={tag} />
+              </datalist>
             </form>
             <div :if={@offered != []} class="mt-2">
               <h3 class="text-sm opacity-70">Suggested tags</h3>
