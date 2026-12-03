@@ -41,6 +41,18 @@ Feature: The jobs page
     Then soon the page shows the text "Cancelled"
     And the "Cancel Reindex" button is not shown
 
+  Scenario: A job whose process died shows as failed
+    Given the app has no token
+    And fake jobs
+    And shelf reindexes slowly and does not end by itself
+    And I opened "/jobs"
+    When I start the job "reindex"
+    And soon the page shows the text "index: 5 of 10"
+    And the process of the job dies
+    Then soon the page shows the text "Failed"
+    And the page shows the text "the job ended unexpectedly"
+    And the "Cancel Reindex" button is not shown
+
   Scenario: A job that is done shows its result
     Given the app has no token
     And fake jobs

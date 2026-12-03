@@ -67,9 +67,10 @@ defmodule ShelfWeb.Jobs.Manager do
   def handle_call({:history, n}, _from, state), do: {:reply, :ok, trim(%{state | history: n})}
 
   def handle_call(:reset, _from, state) do
-    for {_id, pid} <- state.pids do
-      Job.cancel(pid)
+    for {id, pid} <- state.pids do
       DynamicSupervisor.terminate_child(ShelfWeb.Jobs.Supervisor, pid)
+      # The port closes with its owner, but a run that waits for nothing would go on.
+      if job = state.jobs[id], do: ShelfWeb.OsProcess.signal("KILL", job.os_pid)
     end
 
     {:reply, :ok, %{state | jobs: %{}, order: [], pids: %{}}}
@@ -82,9 +83,21 @@ defmodule ShelfWeb.Jobs.Manager do
     {:noreply, state}
   end
 
-  def handle_info({:DOWN, _ref, :process, pid, _reason}, state) do
-    pids = state.pids |> Enum.reject(fn {_id, p} -> p == pid end) |> Map.new()
-    {:noreply, %{state | pids: pids}}
+  # A job that ends tells its last state first. One whose process died without that would stay "running" for good,
+  # and no one could cancel it: it ends as failed, and its run of shelf, which may still go on, gets SIGTERM.
+  def handle_info({:DOWN, _ref, :process, pid, reason}, state) do
+    {gone, pids} = Enum.split_with(state.pids, fn {_id, p} -> p == pid end)
+    state = %{state | pids: Map.new(pids)}
+
+    state =
+      Enum.reduce(gone, state, fn {id, _pid}, state ->
+        case state.jobs[id] do
+          %{} = job -> if running?(job), do: died(state, job, reason), else: state
+          nil -> state
+        end
+      end)
+
+    {:noreply, state}
   end
 
   def handle_info(_other, state), do: {:noreply, state}
@@ -169,6 +182,21 @@ defmodule ShelfWeb.Jobs.Manager do
         Phoenix.PubSub.broadcast(ShelfWeb.PubSub, Jobs.topic(), {:job, failed})
         {:reply, {:ok, id}, state}
     end
+  end
+
+  defp died(state, job, reason) do
+    ShelfWeb.OsProcess.signal("TERM", job.os_pid)
+
+    job = %{
+      job
+      | status: :failed,
+        os_pid: nil,
+        finished_at: DateTime.utc_now(),
+        messages: job.messages ++ ["the job ended unexpectedly: #{inspect(reason)}"]
+    }
+
+    Phoenix.PubSub.broadcast(ShelfWeb.PubSub, Jobs.topic(), {:job, job})
+    put_job(state, job)
   end
 
   defp running?(job), do: job.status in [:starting, :running, :cancelling]

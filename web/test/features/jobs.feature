@@ -64,6 +64,22 @@ Feature: Long runs as jobs
     And I cancel the job
     Then the job ends as "cancelled"
 
+  Scenario: A job is stopped where no program "kill" is installed
+    Given shelf reindexes slowly and does not end by itself
+    When I start the job "reindex"
+    And the job runs
+    And I cancel the job while no program "kill" is on the PATH
+    Then the job ends as "cancelled"
+
+  Scenario: A job whose process dies is no longer running
+    Given shelf reindexes slowly and does not end by itself
+    When I start the job "reindex"
+    And the job runs
+    And the process of the job dies
+    Then the job ends as "failed"
+    And the job has the message "the job ended unexpectedly"
+    And cancelling the job is refused as "not_found"
+
   Scenario: The time left is estimated
     Given shelf reindexes slowly and does not end by itself
     When I start the job "reindex"

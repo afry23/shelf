@@ -21,6 +21,15 @@ defmodule ShelfWeb.JobSteps do
     ShelfWeb.JobHelpers.setup_jobs()
   end
 
+  # The process of the app that runs the job, not shelf: it ends without a word to the manager, as after a crash.
+  defwhen ~r/^the process of the job dies$/, _vars, _state do
+    for {_, pid, _, _} <- DynamicSupervisor.which_children(ShelfWeb.Jobs.Supervisor),
+        is_pid(pid),
+        do: Process.exit(pid, :kill)
+
+    :ok
+  end
+
   defgiven ~r/^shelf reindexes in the phases "(?<a>[^"]+)" and "(?<b>[^"]+)" with (?<n>\d+) works$/,
            %{a: a, b: b, n: n},
            _state do
