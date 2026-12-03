@@ -62,6 +62,28 @@ defmodule ShelfWeb.JobsFeatureTest do
     :ok
   end
 
+  # A slim image (debian:trixie-slim) has no program "kill", only the builtin of the shell. The PATH is back once the
+  # job took the stop, so the other tests do not miss it.
+  defwhen ~r/^I cancel the job while no program "kill" is on the PATH$/, _vars, %{job: id} do
+    path = System.get_env("PATH")
+    System.put_env("PATH", ShelfWeb.ShelfFixtures.tmp_dir("no-kill"))
+
+    try do
+      :ok = Jobs.cancel(id)
+      await_until(id, &(&1.status != :running))
+    after
+      System.put_env("PATH", path)
+    end
+
+    :ok
+  end
+
+  defthen ~r/^cancelling the job is refused as "(?<kind>[^"]+)"$/, %{kind: kind}, %{job: id} do
+    kind = String.to_atom(kind)
+    assert {:error, {^kind, _}} = Jobs.cancel(id)
+    :ok
+  end
+
   defthen ~r/^the job ends as "(?<status>[^"]+)"$/, %{status: status}, %{job: id} do
     status = String.to_atom(status)
     assert await_until(id, &(&1.status == status)).status == status

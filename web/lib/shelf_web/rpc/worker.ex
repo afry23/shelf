@@ -131,8 +131,7 @@ defmodule ShelfWeb.Rpc.Worker do
   def terminate(_reason, %{port: port, os_pid: os_pid, stuck: stuck}) do
     # Closing the port ends its input, which is how shelf rpc ends by itself. Only a child that is in the
     # middle of a request that timed out gets SIGTERM.
-    if os_pid && stuck,
-      do: System.cmd("kill", ["-TERM", Integer.to_string(os_pid)], stderr_to_stdout: true)
+    if os_pid && stuck, do: ShelfWeb.OsProcess.signal("TERM", os_pid)
 
     if port && Port.info(port), do: Port.close(port)
     :ok

@@ -138,10 +138,7 @@ defmodule ShelfWeb.Jobs.Job do
   defp finished_status(_job, 0), do: :done
   defp finished_status(_job, _code), do: :failed
 
-  defp signal(name, os_pid) when is_integer(os_pid),
-    do: System.cmd("kill", ["-" <> name, Integer.to_string(os_pid)], stderr_to_stdout: true)
-
-  defp signal(_name, _os_pid), do: :ok
+  defp signal(name, os_pid), do: ShelfWeb.OsProcess.signal(name, os_pid)
 
   defp publish(%{manager: manager, job: job} = state) do
     send(manager, {:job_changed, job})

@@ -20,7 +20,7 @@ defmodule ShelfWebWeb.JobsLive do
         {:noreply, assign(socket, error: nil)}
 
       {:error, {kind, message}} ->
-        {:noreply, assign(socket, error: Format.error_text(kind, message))}
+        {:noreply, assign(socket, error: Format.error_text(kind, message), jobs: Jobs.list())}
     end
   end
 
