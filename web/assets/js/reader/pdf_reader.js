@@ -150,10 +150,12 @@ export async function openPdf({root, send, leave, url, locator, citable, notes, 
     const layer = h("div", {class: "shelf-marks", style: {position: "absolute", inset: "0", pointerEvents: "none", mixBlendMode: "multiply", opacity: "0.45"}})
     for (const a of marks) {
       for (const [x, y, w, hgt] of a.rects) {
-        layer.append(h("div", {
-          "data-id": a.id,
-          style: {position: "absolute", left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${hgt * 100}%`, background: colors[a.color ?? "yellow"]},
-        }))
+        layer.append(
+          h("div", {
+            "data-id": a.id,
+            style: {position: "absolute", left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${hgt * 100}%`, background: colors[a.color ?? "yellow"]},
+          }),
+        )
       }
     }
     div.append(layer)

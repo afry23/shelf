@@ -166,26 +166,46 @@ export async function openEpub({root, send, leave, url, name, locator, citable, 
           "div",
           {role: "group", "aria-label": label, class: "flex flex-wrap gap-1"},
           options.map(([value, text, disabled]) =>
-            h("button", {
-              type: "button",
-              class: "btn btn-sm",
-              disabled,
-              "aria-pressed": String(current === value),
-              onclick: () => {
-                set(value)
-                layout()
-                frame.showPanel("display", "Display", displayContent())
+            h(
+              "button",
+              {
+                type: "button",
+                class: "btn btn-sm",
+                disabled,
+                "aria-pressed": String(current === value),
+                onclick: () => {
+                  set(value)
+                  layout()
+                  frame.showPanel("display", "Display", displayContent())
+                },
               },
-            }, text),
+              text,
+            ),
           ),
         ),
       )
     return h(
       "div",
       {},
-      choice("Reading", flow, (v) => (flow = v), [["paginated", "Paged"], ["scrolled", "Scrolled"]]),
-      choice("Pages", columns, (v) => (columns = v), [[1, "One page"], [2, "Two pages"]].map(([v, t]) => [v, t, flow === "scrolled"])),
-      choice("Text width", measure, (v) => (measure = v), Object.entries(measures).map(([k, m]) => [k, m.label])),
+      choice("Reading", flow, (v) => (flow = v), [
+        ["paginated", "Paged"],
+        ["scrolled", "Scrolled"],
+      ]),
+      choice(
+        "Pages",
+        columns,
+        (v) => (columns = v),
+        [
+          [1, "One page"],
+          [2, "Two pages"],
+        ].map(([v, t]) => [v, t, flow === "scrolled"]),
+      ),
+      choice(
+        "Text width",
+        measure,
+        (v) => (measure = v),
+        Object.entries(measures).map(([k, m]) => [k, m.label]),
+      ),
     )
   }
 
