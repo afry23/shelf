@@ -108,6 +108,15 @@ Feature: Files of a work, conversion and details from the internet
     When I add the file
     Then an alert says "Choose a file first."
 
+  Scenario: A chosen file can be removed before it is added
+    Given the app has no token
+    And the sample works
+    And I opened "/works/01J9Z3K0000000000000000001?tab=files"
+    When I choose the file "kp-2e.epub" with the content "second edition"
+    And I click the "Remove kp-2e.epub" button
+    And I add the file
+    Then an alert says "Choose a file first."
+
   Scenario: A notes file joins the work as notes
     Given the app has no token
     And the sample works

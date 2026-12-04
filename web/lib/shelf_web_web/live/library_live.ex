@@ -10,6 +10,7 @@ defmodule ShelfWebWeb.LibraryLive do
   use ShelfWebWeb, :live_view
 
   import ShelfWebWeb.BookComponents, only: [cover: 1]
+  import ShelfWebWeb.UploadComponents, only: [upload_zone: 1]
 
   alias ShelfWeb.{Query, Rpc, Settings}
 
@@ -42,7 +43,7 @@ defmodule ShelfWebWeb.LibraryLive do
        dialog_error: nil,
        new_work: %{}
      )
-     |> allow_upload(:file, accept: :any, max_entries: 1, max_file_size: 2_000_000_000)}
+     |> allow_upload(:file, accept: :any, max_entries: 1, max_file_size: 2 * 1024 ** 3)}
   end
 
   @impl true
@@ -211,6 +212,9 @@ defmodule ShelfWebWeb.LibraryLive do
 
     {:noreply, assign(socket, dialog: nil, dialog_error: nil, new_work: %{})}
   end
+
+  def handle_event("cancel_upload", %{"ref" => ref}, socket),
+    do: {:noreply, cancel_upload(socket, :file, ref)}
 
   def handle_event("new_change", params, socket),
     do: {:noreply, assign(socket, new_work: Map.take(params, ~w(title author year kind)))}
@@ -557,82 +561,89 @@ defmodule ShelfWebWeb.LibraryLive do
           </button>
         </div>
 
-        <section
-          :if={@dialog == "new"}
-          aria-label="New work"
-          class="space-y-3 rounded border border-base-300 p-4"
-        >
-          <h2 class="text-lg font-semibold">New work</h2>
-          <form
-            id="new-work"
-            phx-change="new_change"
-            phx-submit="new_create"
-            class="grid gap-3 sm:grid-cols-2"
-          >
-            <p class="text-sm opacity-70 sm:col-span-2">
-              Makes a work of one file without grouping it into a work it matches. What you leave empty is read from the file.
+        <section :if={@dialog == "new"} aria-label="New work" class="panel space-y-5 p-5 sm:p-6">
+          <header class="space-y-1">
+            <h2 class="text-2xl font-semibold">New work</h2>
+            <p class="max-w-prose text-sm opacity-70">
+              One file becomes a work of its own, even if it matches a work in the library.
             </p>
-            <div class="sm:col-span-2">
-              <.live_file_input upload={@uploads.file} aria-label="File of the new work" />
-              <p :for={entry <- @uploads.file.entries} class="text-sm">{entry.client_name}</p>
-            </div>
-            <label class="grid gap-1 sm:col-span-2">
-              Type
-              <select name="kind" aria-label="Type" class="select select-bordered select-sm">
-                <option
-                  :for={
-                    {v, l} <- [
-                      {"", "Let the file decide"},
-                      {"book", "Book"},
-                      {"paper", "Paper"},
-                      {"article", "Article (Markdown file)"}
-                    ]
-                  }
-                  value={v}
-                  selected={@new_work["kind"] == v}
-                >
-                  {l}
-                </option>
-              </select>
-            </label>
-            <label class="grid gap-1 sm:col-span-2">
-              Title
-              <input
-                type="text"
-                name="title"
-                value={@new_work["title"]}
-                placeholder="From the file"
-                class="input input-bordered input-sm"
-              />
-            </label>
-            <label class="grid gap-1">
-              Author
-              <input
-                type="text"
-                name="author"
-                value={@new_work["author"]}
-                placeholder="From the file"
-                class="input input-bordered input-sm"
-              />
-            </label>
-            <label class="grid gap-1">
-              Year
-              <input
-                type="text"
-                name="year"
-                value={@new_work["year"]}
-                placeholder="From the file"
-                class="input input-bordered input-sm"
-              />
-            </label>
-            <p :if={@dialog_error} role="alert" class="alert alert-error sm:col-span-2">
+          </header>
+          <form id="new-work" phx-change="new_change" phx-submit="new_create" class="space-y-5">
+            <.upload_zone
+              upload={@uploads.file}
+              label="File of the new work"
+              hint="EPUB or PDF; MOBI, AZW3, CBZ, TXT and Markdown work too."
+            />
+            <fieldset class="grid gap-3 sm:grid-cols-[1fr_1fr_8rem]">
+              <legend class="mb-2 text-sm">
+                <span class="block font-semibold">Details</span>
+                <span class="opacity-70">What you leave empty is read from the file.</span>
+              </legend>
+              <label class="grid gap-1 text-sm sm:col-span-3">
+                Title
+                <input
+                  type="text"
+                  name="title"
+                  value={@new_work["title"]}
+                  placeholder="From the file"
+                  class="input input-bordered w-full"
+                />
+              </label>
+              <label class="grid gap-1 text-sm sm:col-span-2">
+                Author
+                <input
+                  type="text"
+                  name="author"
+                  value={@new_work["author"]}
+                  placeholder="From the file"
+                  class="input input-bordered w-full"
+                />
+              </label>
+              <label class="grid gap-1 text-sm">
+                Year
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  name="year"
+                  value={@new_work["year"]}
+                  placeholder="From the file"
+                  class="input input-bordered w-full"
+                />
+              </label>
+              <label class="grid gap-1 text-sm sm:col-span-3">
+                Type
+                <select name="kind" aria-label="Type" class="select select-bordered w-full sm:w-72">
+                  <option
+                    :for={
+                      {v, l} <- [
+                        {"", "Let the file decide"},
+                        {"book", "Book"},
+                        {"paper", "Paper"},
+                        {"article", "Article (Markdown file)"}
+                      ]
+                    }
+                    value={v}
+                    selected={@new_work["kind"] == v}
+                  >
+                    {l}
+                  </option>
+                </select>
+              </label>
+            </fieldset>
+            <p :if={@dialog_error} role="alert" class="alert alert-error">
               {@dialog_error}
             </p>
-            <div class="flex gap-2 sm:col-span-2">
-              <button type="submit" class="btn btn-sm btn-primary">Create work</button>
+            <div class="flex flex-wrap gap-2 border-t border-base-300 pt-4">
+              <button
+                type="submit"
+                class="btn btn-primary"
+                disabled={Enum.any?(@uploads.file.entries, &(!&1.valid?))}
+              >
+                Create work
+              </button>
               <button
                 type="button"
-                class="btn btn-sm"
+                class="btn btn-ghost"
                 phx-click="dialog_close"
                 aria-label="Cancel new work"
               >
@@ -642,16 +653,14 @@ defmodule ShelfWebWeb.LibraryLive do
           </form>
         </section>
 
-        <section
-          :if={@dialog == "paper"}
-          aria-label="Add paper"
-          class="space-y-3 rounded border border-base-300 p-4"
-        >
-          <h2 class="text-lg font-semibold">Add paper</h2>
-          <form id="add-paper" phx-submit="paper_fetch" class="grid gap-3">
-            <p class="text-sm opacity-70">
+        <section :if={@dialog == "paper"} aria-label="Add paper" class="panel space-y-5 p-5 sm:p-6">
+          <header class="space-y-1">
+            <h2 class="text-2xl font-semibold">Add paper</h2>
+            <p class="max-w-prose text-sm opacity-70">
               Loads the details and the open-access PDF of a paper from the internet, now and only now.
             </p>
+          </header>
+          <form id="add-paper" phx-submit="paper_fetch" class="grid max-w-xl gap-4">
             <label class="grid gap-1">
               DOI or arXiv ID
               <input
@@ -659,15 +668,15 @@ defmodule ShelfWebWeb.LibraryLive do
                 name="paper"
                 placeholder="e.g. 1706.03762"
                 aria-label="DOI or arXiv ID"
-                class="input input-bordered input-sm"
+                class="input input-bordered w-full"
               />
             </label>
             <p :if={@dialog_error} role="alert" class="alert alert-error">{@dialog_error}</p>
-            <div class="flex gap-2">
-              <button type="submit" class="btn btn-sm btn-primary">Fetch paper</button>
+            <div class="flex flex-wrap gap-2 border-t border-base-300 pt-4">
+              <button type="submit" class="btn btn-primary">Fetch paper</button>
               <button
                 type="button"
-                class="btn btn-sm"
+                class="btn btn-ghost"
                 phx-click="dialog_close"
                 aria-label="Cancel adding a paper"
               >
