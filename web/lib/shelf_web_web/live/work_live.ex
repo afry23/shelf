@@ -728,8 +728,10 @@ defmodule ShelfWebWeb.WorkLive do
     ~H"""
     <Layouts.app flash={@flash}>
       <div class="grid gap-8 md:grid-cols-[13rem_minmax(0,1fr)]">
-        <aside class="space-y-3">
-          <.cover book={@book} />
+        <aside class="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-x-4 gap-y-3 md:block md:space-y-3">
+          <div class="row-span-4">
+            <.cover book={@book} />
+          </div>
           <div :if={@read_file}>
             <a
               href={Format.read_link(@read_file["id"])}
@@ -767,7 +769,7 @@ defmodule ShelfWebWeb.WorkLive do
           >
             {if @book["readingListAt"], do: "On the reading list", else: "Add to reading list"}
           </button>
-          <div role="group" aria-label="Rating" class="flex">
+          <div role="group" aria-label="Rating" class="rating-stars flex gap-0.5">
             <button
               :for={stars <- 1..5}
               type="button"
@@ -775,16 +777,19 @@ defmodule ShelfWebWeb.WorkLive do
               phx-value-stars={stars}
               aria-label={if stars == 1, do: "1 star", else: "#{stars} stars"}
               aria-pressed={to_string(@book["rating"] == stars)}
-              class={["text-2xl", (@book["rating"] || 0) >= stars && "text-warning"]}
+              class={[
+                "star text-2xl leading-none",
+                (@book["rating"] || 0) >= stars && "star-on"
+              ]}
             >★</button>
           </div>
         </aside>
 
         <div class="min-w-0 space-y-5">
-          <header>
+          <header class="space-y-1">
             <h1 class="text-2xl font-semibold">{@book["title"]}</h1>
-            <p :if={@book["subtitle"]} class="text-lg opacity-80">{@book["subtitle"]}</p>
-            <p>{Format.author_line(@book["authors"])}</p>
+            <p :if={@book["subtitle"]} class="font-serif text-xl opacity-80">{@book["subtitle"]}</p>
+            <p class="text-lg">{Format.author_line(@book["authors"])}</p>
           </header>
 
           <p :if={@action_error} role="alert" class="alert alert-error">{@action_error}</p>
@@ -826,8 +831,8 @@ defmodule ShelfWebWeb.WorkLive do
             </div>
           </form>
 
-          <div :if={!@editing} class="space-y-3">
-            <dl class="grid grid-cols-[8rem_minmax(0,1fr)] gap-y-1">
+          <div :if={!@editing} class="space-y-4">
+            <dl class="facts">
               <.fact :if={@book["year"]} label="Year">{@book["year"]}</.fact>
               <.fact :if={@book["language"]} label="Language">{@book["language"]}</.fact>
               <.fact :if={@book["publisher"]} label="Publisher">{@book["publisher"]}</.fact>
@@ -837,20 +842,28 @@ defmodule ShelfWebWeb.WorkLive do
               <.fact :if={@book["edition"]} label="Edition">{@book["edition"]}</.fact>
               <.fact :if={@book["citeKey"]} label="Cite key">{@book["citeKey"]}</.fact>
               <.fact :if={@book["isbn13"]} label="ISBN">{@book["isbn13"]}</.fact>
-              <.fact label="Work ID">{@book["id"]}</.fact>
+              <.fact label="Work ID">
+                <span class="font-mono text-sm break-all">{@book["id"]}</span>
+              </.fact>
             </dl>
-            <button type="button" phx-click="edit" aria-label="Edit details" class="btn btn-sm">Edit details</button>
-            <button
-              :if={!@online}
-              type="button"
-              phx-click="online_start"
-              aria-label="Load details from the internet"
-              class="btn btn-sm"
-            >Load details from the internet</button>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" phx-click="edit" aria-label="Edit details" class="btn btn-sm">
+                <.icon name="hero-pencil-square-micro" class="size-4" /> Edit details
+              </button>
+              <button
+                :if={!@online}
+                type="button"
+                phx-click="online_start"
+                aria-label="Load details from the internet"
+                class="btn btn-sm"
+              >
+                <.icon name="hero-globe-alt-micro" class="size-4" /> Load details from the internet
+              </button>
+            </div>
           </div>
 
-          <section :if={@online || @online_done} class="space-y-2 rounded border border-base-300 p-3">
-            <h2 class="font-semibold">Details from the internet</h2>
+          <section :if={@online || @online_done} class="panel space-y-3 p-4">
+            <h2 class="text-lg font-semibold">Details from the internet</h2>
             <p :if={@online_done} role="status" class="alert">{@online_done}</p>
             <div :if={@online && @online["candidates"] != []} class="space-y-2">
               <p>{length(@online["candidates"])} books match. Which one is this?</p>
@@ -926,7 +939,7 @@ defmodule ShelfWebWeb.WorkLive do
           </section>
 
           <section>
-            <h2 class="font-semibold">Tags</h2>
+            <h2 class="text-lg font-semibold">Tags</h2>
             <ul aria-label="Tags" class="my-2 flex flex-wrap gap-2">
               <li :for={tag <- @book["tags"]} class="badge badge-lg gap-1">
                 <span>{tag}</span>
@@ -946,7 +959,7 @@ defmodule ShelfWebWeb.WorkLive do
                 placeholder="Add a tag"
                 autocomplete="off"
                 list="known-tags"
-                class="input input-bordered input-sm"
+                class="input input-bordered input-sm w-full max-w-xs"
               />
               <datalist id="known-tags">
                 <option :for={tag <- @known_tags -- @book["tags"]} value={tag} />
@@ -983,9 +996,14 @@ defmodule ShelfWebWeb.WorkLive do
               >{label}</button>
             </div>
             <div role="tabpanel" class="pt-4">
-              <p :if={@active == "description"} class="whitespace-pre-line">{@book["description"]}</p>
+              <p
+                :if={@active == "description"}
+                class="max-w-prose whitespace-pre-line leading-relaxed"
+              >
+                {@book["description"]}
+              </p>
 
-              <nav :if={@active == "contents"} aria-label="Table of contents">
+              <nav :if={@active == "contents"} aria-label="Table of contents" class="toc max-w-2xl">
                 <ol>
                   <li
                     :for={entry <- @book["toc"]}
@@ -1133,7 +1151,7 @@ defmodule ShelfWebWeb.WorkLive do
                 </table>
 
                 <section :if={pdf_files(@book) != []} class="space-y-2">
-                  <h3 class="font-semibold">Make an EPUB</h3>
+                  <h3 class="text-lg font-semibold">Make an EPUB</h3>
                   <p class="opacity-70">
                     A reflowable EPUB of the PDF, for example for a Kindle. It is made by the converter that is set in the config (convert.command) and joins this work; shelf undo brings the old state back.
                   </p>
@@ -1296,7 +1314,7 @@ defmodule ShelfWebWeb.WorkLive do
                 </ul>
                 <p :if={@link_error} role="alert" class="alert alert-error">{@link_error}</p>
                 <section class="space-y-2">
-                  <h2 class="font-semibold">Link another work</h2>
+                  <h2 class="text-lg font-semibold">Link another work</h2>
                   <div :if={@link_chosen} class="space-y-2">
                     <p>Link {@link_chosen["title"]} with {@book["title"]}.</p>
                     <form id="link-form" phx-submit="link" class="flex gap-2">
@@ -1359,7 +1377,7 @@ defmodule ShelfWebWeb.WorkLive do
 
               <div :if={@active == "manage"} class="space-y-6">
                 <section class="space-y-1">
-                  <h2 class="font-semibold">Export</h2>
+                  <h2 class="text-lg font-semibold">Export</h2>
                   <div :if={@book["citeKey"]}>
                     <p>
                       <a
@@ -1392,7 +1410,7 @@ defmodule ShelfWebWeb.WorkLive do
                 </section>
 
                 <section class="space-y-2">
-                  <h2 class="font-semibold">Merge another work</h2>
+                  <h2 class="text-lg font-semibold">Merge another work</h2>
                   <p :if={@merge_done} role="status" class="alert">{@merge_done}</p>
                   <form id="merge-search" phx-change="merge_query" phx-submit="merge_query">
                     <input
@@ -1449,8 +1467,8 @@ defmodule ShelfWebWeb.WorkLive do
                   </ul>
                 </section>
 
-                <section class="space-y-2">
-                  <h2 class="font-semibold">Delete</h2>
+                <section class="danger-zone space-y-2">
+                  <h2 class="text-lg font-semibold">Delete</h2>
                   <div :if={@deleting} class="space-y-2">
                     <p>
                       Move {@book["title"]} and its {if length(@book["files"]) == 1,

@@ -145,7 +145,7 @@ defmodule ShelfWebWeb.Notes do
 
   def note_list(assigns) do
     ~H"""
-    <p :if={@notes == []} class="opacity-70">
+    <p :if={@notes == []} class={["text-sm opacity-80", @loaded && "empty-state"]}>
       {if @loaded, do: "No highlights, notes or bookmarks yet.", else: "Loading…"}
     </p>
     <ul :if={@notes != []} aria-label="Notes" class="grid gap-4">

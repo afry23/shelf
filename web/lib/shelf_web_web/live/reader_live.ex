@@ -124,11 +124,15 @@ defmodule ShelfWebWeb.ReaderLive do
       <%= case @phase do %>
         <% :ready -> %>
           <div class="space-y-3">
-            <header class="flex flex-wrap items-baseline gap-x-4">
-              <a href={"/works/#{@book["id"]}"} aria-label="Back to the book" class="link text-sm">
-                Back to the book
+            <header class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <a
+                href={"/works/#{@book["id"]}"}
+                aria-label="Back to the book"
+                class="btn btn-ghost btn-sm -ml-3"
+              >
+                <.icon name="hero-arrow-left-micro" class="size-4" /> Back to the book
               </a>
-              <h1 class="text-xl font-semibold">{@book["title"]}</h1>
+              <h1 class="min-w-0 truncate font-serif text-xl font-semibold">{@book["title"]}</h1>
             </header>
             <p :if={@error} role="alert" class="alert alert-error">{@error}</p>
             <span id="reader-state" hidden data-saved={@saved}></span>
@@ -148,7 +152,7 @@ defmodule ShelfWebWeb.ReaderLive do
                   data-progress={get_in(@file, ["progress", "locator"])}
                   data-annotations={JSON.encode!(@notes)}
                   aria-label={@book["title"]}
-                  class="h-[calc(100dvh-11rem)] min-h-96 w-full rounded border border-base-300"
+                  class="h-[calc(100dvh-11rem)] min-h-96 w-full rounded-box border border-base-300 shadow-sm"
                 >
                 </div>
                 <article :if={@article} aria-label={@book["title"]} class="prose mx-auto max-w-2xl">
@@ -156,7 +160,10 @@ defmodule ShelfWebWeb.ReaderLive do
                 </article>
               </section>
 
-              <aside aria-label="Notes" class="w-full space-y-3 lg:w-72 lg:flex-none 2xl:w-80">
+              <aside
+                aria-label="Notes"
+                class="w-full space-y-3 lg:w-72 lg:flex-none lg:border-l lg:border-base-300 lg:pl-4 2xl:w-80"
+              >
                 <h2 class="text-lg font-semibold">Notes</h2>
                 <%= if @note_adding do %>
                   <form id="note-add-form" phx-submit="note_add" class="grid gap-2">
@@ -200,7 +207,7 @@ defmodule ShelfWebWeb.ReaderLive do
             </div>
           </div>
         <% :no_reader -> %>
-          <section class="mx-auto max-w-xl space-y-2 py-8">
+          <section class="empty-state mx-auto max-w-xl space-y-2">
             <h1 class="text-2xl font-semibold">This format has no reader</h1>
             <p>
               <a href={"/works/#{@book["id"]}"} aria-label="Back to the book" class="link">
@@ -219,7 +226,7 @@ defmodule ShelfWebWeb.ReaderLive do
         <% :error -> %>
           <p role="alert" class="alert alert-error">{@error}</p>
         <% :missing -> %>
-          <section class="mx-auto max-w-xl space-y-2 py-8">
+          <section class="empty-state mx-auto max-w-xl space-y-2">
             <h1 class="text-2xl font-semibold">This file is not in the library</h1>
             <p><a href="/library" class="link">Back to the library</a></p>
           </section>
