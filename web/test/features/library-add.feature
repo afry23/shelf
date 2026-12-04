@@ -37,6 +37,24 @@ Feature: New works from the library page
     And I create the work
     Then an alert says "Choose a file first."
 
+  Scenario Outline: The chosen file is shown with its size and can be removed
+    Given the app has no token
+    And the sample works
+    And the library lists the sample books
+    And I opened "/library"
+    When I click the "New work" button
+    And I choose the file for the new work "<name>" with the content "<content>"
+    Then the page shows the text "<name>"
+    And the page shows the text "<size>"
+    When I click the "Remove <name>" button
+    And I create the work
+    Then an alert says "Choose a file first."
+
+    Examples:
+      | name      | content     | size |
+      | notes.pdf | %PDF-1.4    | 8 B  |
+      | kp.epub   | PK epub zip | 11 B |
+
   Scenario: A file that is no book is refused
     Given the app has no token
     And the sample works

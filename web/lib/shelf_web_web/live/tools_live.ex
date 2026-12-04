@@ -5,6 +5,8 @@ defmodule ShelfWebWeb.ToolsLive do
   """
   use ShelfWebWeb, :live_view
 
+  import ShelfWebWeb.UploadComponents, only: [upload_zone: 1]
+
   alias ShelfWeb.{Cli, Format, Jobs}
 
   @jobs [
@@ -36,7 +38,7 @@ defmodule ShelfWebWeb.ToolsLive do
         bib_error: nil,
         bib_overwrite: false
       )
-      |> allow_upload(:bib, accept: :any, max_entries: 1, max_file_size: 50_000_000)
+      |> allow_upload(:bib, accept: :any, max_entries: 1, max_file_size: 50 * 1024 ** 2)
 
     {:ok, measure_trash(socket)}
   end
@@ -112,6 +114,9 @@ defmodule ShelfWebWeb.ToolsLive do
   end
 
   # -- a BibTeX file: shown first, applied on a second step; the copy of the upload lives until then
+
+  def handle_event("bib_cancel", %{"ref" => ref}, socket),
+    do: {:noreply, cancel_upload(socket, :bib, ref)}
 
   def handle_event("bib_change", params, socket),
     do: {:noreply, assign(socket, bib_overwrite: params["overwrite"] == "true")}
@@ -379,7 +384,12 @@ defmodule ShelfWebWeb.ToolsLive do
             Takes over DOIs, venues and cite keys into the works that match the entries. The changes are shown first.
           </p>
           <form id="bib-form" phx-change="bib_change" phx-submit="bib_preview" class="grid gap-2">
-            <.live_file_input upload={@uploads.bib} aria-label="BibTeX file" />
+            <.upload_zone
+              upload={@uploads.bib}
+              label="BibTeX file"
+              hint="A .bib file."
+              cancel_event="bib_cancel"
+            />
             <label class="flex items-center gap-2">
               <input type="hidden" name="overwrite" value="false" />
               <input

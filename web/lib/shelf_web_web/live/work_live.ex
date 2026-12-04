@@ -7,6 +7,7 @@ defmodule ShelfWebWeb.WorkLive do
   use ShelfWebWeb, :live_view
 
   import ShelfWebWeb.BookComponents, only: [cover: 1]
+  import ShelfWebWeb.UploadComponents, only: [upload_zone: 1]
 
   alias ShelfWeb.{Format, Rpc}
   alias ShelfWebWeb.Notes
@@ -65,7 +66,7 @@ defmodule ShelfWebWeb.WorkLive do
      |> allow_upload(:file,
        accept: :any,
        max_entries: 1,
-       max_file_size: 2_000_000_000
+       max_file_size: 2 * 1024 ** 3
      )}
   end
 
@@ -392,6 +393,9 @@ defmodule ShelfWebWeb.WorkLive do
       "Made #{file["name"]} a work of its own."
     )
   end
+
+  def handle_event("cancel_upload", %{"ref" => ref}, socket),
+    do: {:noreply, cancel_upload(socket, :file, ref)}
 
   def handle_event("add_change", params, socket) do
     add = Map.take(params, ["replace", "notes", "carry"])
@@ -1160,55 +1164,73 @@ defmodule ShelfWebWeb.WorkLive do
                   </button>
                 </section>
 
-                <section class="space-y-2">
-                  <h3 class="font-semibold">Add a file</h3>
-                  <p class="opacity-70">
-                    A new version of this book, or another format. The file joins this work whatever its own metadata says.
-                  </p>
-                  <form id="add-form" phx-change="add_change" phx-submit="add_file" class="space-y-2">
-                    <.live_file_input upload={@uploads.file} aria-label="File to add" />
-                    <p :for={entry <- @uploads.file.entries} class="opacity-70">
-                      {entry.client_name}
+                <section aria-label="Add a file" class="panel space-y-4 p-5">
+                  <header class="space-y-1">
+                    <h3 class="text-lg font-semibold">Add a file</h3>
+                    <p class="max-w-prose text-sm opacity-70">
+                      A new version of this book, or another format. The file joins this work whatever its own metadata says.
                     </p>
-                    <label class="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        name="notes"
-                        value="true"
-                        checked={@add["notes"] == "true"}
-                        disabled={blank_to_nil(@add["replace"]) != nil}
-                        aria-label="This is a notes file"
-                      />
-                      <span>This is a notes file</span>
-                    </label>
-                    <label class="flex items-center gap-2">
-                      <span>Replaces</span>
-                      <select
-                        name="replace"
-                        aria-label="Replaces"
-                        class="select select-bordered select-sm"
-                      >
-                        <option value="">nothing, keep all files</option>
-                        <option
-                          :for={f <- @book["files"]}
-                          value={f["id"]}
-                          selected={@add["replace"] == f["id"]}
+                  </header>
+                  <form id="add-form" phx-change="add_change" phx-submit="add_file" class="space-y-4">
+                    <.upload_zone
+                      upload={@uploads.file}
+                      label="File to add"
+                      hint="Another format, a new version or a notes file."
+                    />
+                    <div class="grid gap-3 sm:grid-cols-2">
+                      <label class="grid gap-1 text-sm">
+                        Replaces
+                        <select
+                          name="replace"
+                          aria-label="Replaces"
+                          class="select select-bordered w-full"
                         >
-                          {f["name"]}
-                        </option>
-                      </select>
-                    </label>
-                    <label :if={blank_to_nil(@add["replace"])} class="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        name="carry"
-                        value="true"
-                        checked={@add["carry"] == "true"}
-                        aria-label="Take over reading position and notes"
-                      />
-                      <span>Take over reading position and notes</span>
-                    </label>
-                    <button type="submit" class="btn btn-sm" aria-label="Add file">Add file</button>
+                          <option value="">Nothing, keep all files</option>
+                          <option
+                            :for={f <- @book["files"]}
+                            value={f["id"]}
+                            selected={@add["replace"] == f["id"]}
+                          >
+                            {f["name"]}
+                          </option>
+                        </select>
+                      </label>
+                      <div class="grid content-end gap-2 text-sm">
+                        <label class="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            name="notes"
+                            value="true"
+                            checked={@add["notes"] == "true"}
+                            disabled={blank_to_nil(@add["replace"]) != nil}
+                            aria-label="This is a notes file"
+                            class="checkbox checkbox-sm checkbox-primary"
+                          />
+                          <span>This is a notes file</span>
+                        </label>
+                        <label :if={blank_to_nil(@add["replace"])} class="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            name="carry"
+                            value="true"
+                            checked={@add["carry"] == "true"}
+                            aria-label="Take over reading position and notes"
+                            class="checkbox checkbox-sm checkbox-primary"
+                          />
+                          <span>Take over reading position and notes</span>
+                        </label>
+                      </div>
+                    </div>
+                    <div class="border-t border-base-300 pt-4">
+                      <button
+                        type="submit"
+                        class="btn btn-primary"
+                        aria-label="Add file"
+                        disabled={Enum.any?(@uploads.file.entries, &(!&1.valid?))}
+                      >
+                        Add file
+                      </button>
+                    </div>
                   </form>
                 </section>
               </div>
