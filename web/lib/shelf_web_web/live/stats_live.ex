@@ -94,7 +94,7 @@ defmodule ShelfWebWeb.StatsLive do
               )}
             </p>
             <p :if={@stats["formats"] != []} class="opacity-70">
-              {@stats["formats"] |> Enum.map(&"#{&1["format"]} #{&1["works"]}") |> Enum.join(", ")}
+              {@stats["formats"] |> Enum.map(&"#{&1["format"]} #{&1["files"]}") |> Enum.join(", ")}
             </p>
             <p :if={@stats["languages"] != []} class="opacity-70">
               {@stats["languages"] |> Enum.map(&"#{&1["language"]} #{&1["works"]}") |> Enum.join(", ")}
