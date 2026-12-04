@@ -480,7 +480,7 @@ defmodule ShelfWebWeb.LibraryLive do
 
         <div class="flex flex-wrap items-center gap-3">
           <form id="sort-form" phx-change="sort" class="flex items-center gap-2">
-            <span id="sort-label">Sort by</span>
+            <span id="sort-label" class="whitespace-nowrap text-sm opacity-70">Sort by</span>
             <select name="sort" aria-label="Sort by" class="select select-bordered select-sm">
               <option :for={{value, label} <- @sort_fields} value={value} selected={value == @sort}>
                 {label}
@@ -508,24 +508,6 @@ defmodule ShelfWebWeb.LibraryLive do
           </div>
           <button
             type="button"
-            class="btn btn-sm"
-            phx-click="dialog"
-            phx-value-name="new"
-            aria-label="New work"
-          >
-            New work
-          </button>
-          <button
-            type="button"
-            class="btn btn-sm"
-            phx-click="dialog"
-            phx-value-name="paper"
-            aria-label="Add paper"
-          >
-            Add paper
-          </button>
-          <button
-            type="button"
             class={["btn btn-sm", @select_mode && "btn-active"]}
             phx-click="select_mode"
             aria-label="Select books"
@@ -533,6 +515,26 @@ defmodule ShelfWebWeb.LibraryLive do
           >
             Select
           </button>
+          <div class="flex gap-2 sm:ml-auto">
+            <button
+              type="button"
+              class="btn btn-sm btn-primary"
+              phx-click="dialog"
+              phx-value-name="new"
+              aria-label="New work"
+            >
+              <.icon name="hero-plus-micro" class="size-4" /> New work
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm"
+              phx-click="dialog"
+              phx-value-name="paper"
+              aria-label="Add paper"
+            >
+              <.icon name="hero-document-arrow-down-micro" class="size-4" /> Add paper
+            </button>
+          </div>
         </div>
 
         <p :if={@notice} role="status" class="border-l-4 border-primary bg-base-200 p-2">{@notice}</p>
@@ -1053,7 +1055,7 @@ defmodule ShelfWebWeb.LibraryLive do
       <span class="opacity-70">{@info.first}–{@info.last} of {@total}</span>
       <span class="opacity-70">Page {@info.page} of {@info.count}</span>
       <form id="size-form" phx-change="size" class="flex items-center gap-2">
-        <label for="page-size" class="opacity-70">Works per page</label>
+        <label for="page-size" class="whitespace-nowrap opacity-70">Works per page</label>
         <select id="page-size" name="limit" class="select select-bordered select-sm">
           <option :for={size <- @sizes} value={size} selected={size == @limit}>{size}</option>
         </select>

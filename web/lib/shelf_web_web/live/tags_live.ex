@@ -134,7 +134,7 @@ defmodule ShelfWebWeb.TagsLive do
 
         <%= if @tree do %>
           <%= if @tree["tags"] == 0 do %>
-            <section>
+            <section class="empty-state">
               <h2 class="text-lg font-semibold">No tags yet</h2>
               <p class="opacity-70">Tag a book on its page, or with <code>shelf tag add</code>.</p>
             </section>

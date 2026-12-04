@@ -204,7 +204,10 @@ defmodule ShelfWebWeb.DuplicatesLive do
         <p :if={@error} role="alert" class="alert alert-error">{@error}</p>
 
         <%= if @list do %>
-          <section :if={@list["total"] == 0 and (@probable == nil or @probable["total"] == 0)}>
+          <section
+            :if={@list["total"] == 0 and (@probable == nil or @probable["total"] == 0)}
+            class="empty-state"
+          >
             <h2 class="text-lg font-semibold">No duplicates</h2>
             <p class="opacity-70">Every file in the library is a book of its own.</p>
           </section>

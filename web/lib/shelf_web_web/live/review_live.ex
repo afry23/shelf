@@ -87,7 +87,7 @@ defmodule ShelfWebWeb.ReviewLive do
 
         <%= if @list do %>
           <%= if @list["total"] == 0 do %>
-            <section>
+            <section class="empty-state">
               <h2 class="text-lg font-semibold">Nothing to review</h2>
               <p class="opacity-70">The import was sure about every file.</p>
             </section>
@@ -95,7 +95,7 @@ defmodule ShelfWebWeb.ReviewLive do
             <p class="opacity-70">{Format.plural(@list["total"], "entry", "entries")} to decide.</p>
             <ul aria-label="Review" class="grid gap-4">
               <li :for={entry <- @list["entries"]}>
-                <article class="grid gap-2 rounded border border-base-300 p-4">
+                <article class="review-entry panel grid gap-2 p-4" data-kind={entry["kind"]}>
                   <h2 class="text-lg font-semibold">{kind_label(entry["kind"])}</h2>
                   <p :if={entry["file"]} class="text-sm opacity-70 break-all">{entry["file"]}</p>
                   <%= if entry["kind"] == "grouping" and entry["work"] do %>

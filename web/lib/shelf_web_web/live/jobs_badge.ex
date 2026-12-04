@@ -13,7 +13,7 @@ defmodule ShelfWebWeb.JobsBadge do
   @impl true
   def render(assigns) do
     ~H"""
-    <a id="jobs-link" href="/jobs" class="link link-hover">
+    <a id="jobs-link" href="/jobs" class="nav-link">
       Jobs<span :if={@running > 0} class="badge badge-primary badge-sm ml-1">{@running} running</span>
     </a>
     """

@@ -28,7 +28,7 @@ defmodule ShelfWebWeb.HighlightsLive do
 
         <%= if @result do %>
           <%= if @result["highlights"] == [] do %>
-            <section>
+            <section class="empty-state">
               <h2 class="text-lg font-semibold">No highlights yet</h2>
               <p class="opacity-70">
                 Select text in the reader and choose a color. A few of your highlights come back here each day.

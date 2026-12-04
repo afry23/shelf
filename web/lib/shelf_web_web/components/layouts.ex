@@ -44,16 +44,21 @@ defmodule ShelfWebWeb.Layouts do
 
   def app(assigns) do
     ~H"""
-    <header class="navbar px-4 sm:px-6 lg:px-8">
+    <header class="site-header navbar flex-wrap gap-y-2 px-4 sm:px-6 lg:px-8">
       <div class="flex-1">
-        <a href="/" class="flex w-fit items-center gap-2 text-lg font-semibold">shelf</a>
+        <a href="/" class="wordmark">
+          <span class="wordmark-spines" aria-hidden="true"><span></span><span></span><span></span></span>
+          shelf
+        </a>
       </div>
-      <nav aria-label="Main" class="flex items-center gap-4 text-sm">
-        <a href="/library" class="link link-hover">Library</a>
-        <a href="/reading-list" class="link link-hover">Reading list</a>
-        <a href="/highlights" class="link link-hover">Highlights</a>
+      <nav aria-label="Main" class="-mx-2 flex flex-wrap items-center gap-1 text-sm sm:mx-0">
+        <a href="/library" class="nav-link">Library</a>
+        <a href="/reading-list" class="nav-link">Reading list</a>
+        <a href="/highlights" class="nav-link">Highlights</a>
         <div class="dropdown dropdown-end">
-          <div tabindex="0" role="button" class="link link-hover" aria-label="More pages">More</div>
+          <div tabindex="0" role="button" class="nav-link" data-more aria-label="More pages">
+            More <.icon name="hero-chevron-down-micro" class="size-4 opacity-60" />
+          </div>
           <ul
             tabindex="0"
             class="dropdown-content menu z-10 mt-2 w-44 rounded-box bg-base-200 p-2 shadow"
@@ -69,7 +74,7 @@ defmodule ShelfWebWeb.Layouts do
           </ul>
         </div>
         <.live_component :if={@live} module={ShelfWebWeb.JobsBadge} id="jobs-badge" />
-        <a :if={!@live} href="/jobs" class="link link-hover">Jobs</a>
+        <a :if={!@live} href="/jobs" class="nav-link">Jobs</a>
       </nav>
       <form action="/search" method="get" role="search" class="flex-1 px-4">
         <input

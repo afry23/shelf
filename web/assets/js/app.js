@@ -122,9 +122,30 @@ const liveSocket = new LiveSocket("/live", Socket, {
 })
 
 // Show progress bar on live navigation and form submits
-topbar.config({barColors: {0: "#29d"}, shadowColor: "rgba(0, 0, 0, .3)"})
+topbar.config({barColors: {0: "#a77b22"}, shadowColor: "rgba(0, 0, 0, .15)"})
 window.addEventListener("phx:page-loading-start", (_info) => topbar.show(300))
-window.addEventListener("phx:page-loading-stop", (_info) => topbar.hide())
+window.addEventListener("phx:page-loading-stop", (_info) => {
+  topbar.hide()
+  markCurrentPage()
+})
+
+// The link of the main navigation that leads to the page in view is marked as the current one; a page of the
+// "More" menu marks "More" too.
+function markCurrentPage() {
+  const nav = document.querySelector('nav[aria-label="Main"]')
+  if (!nav) return
+  const here = window.location.pathname
+  let inMenu = false
+  nav.querySelectorAll("a[href]").forEach((a) => {
+    const path = new URL(a.href).pathname
+    const current = path !== "/" && (here === path || here.startsWith(path + "/"))
+    if (current) a.setAttribute("aria-current", "page")
+    else a.removeAttribute("aria-current")
+    if (current && a.closest(".dropdown-content")) inMenu = true
+  })
+  nav.querySelector("[data-more]")?.toggleAttribute("data-current", inMenu)
+}
+markCurrentPage()
 
 // connect if there are any LiveViews on the page
 liveSocket.connect()

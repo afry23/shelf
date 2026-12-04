@@ -62,7 +62,7 @@ defmodule ShelfWebWeb.JobsLive do
         <h1 class="text-2xl font-semibold">Jobs</h1>
         <p :if={@error} role="alert" class="alert alert-error">{@error}</p>
 
-        <section :if={@jobs == []}>
+        <section :if={@jobs == []} class="empty-state">
           <h2 class="text-lg font-semibold">No jobs yet</h2>
           <p class="opacity-70">
             A reindex, a scan, an import, the embeddings, the covers and the install of the model show up here while they run.

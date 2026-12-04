@@ -116,7 +116,7 @@ defmodule ShelfWebWeb.SearchLive do
 
         <div :if={@result}>
           <p :if={@result["note"]} role="status" class="alert">{@result["note"]}</p>
-          <section :if={@result["total"] == 0} class="py-6">
+          <section :if={@result["total"] == 0} class="empty-state">
             <h2 class="text-xl font-semibold">Nothing found for {@q}</h2>
           </section>
           <div :if={@result["total"] > 0}>
@@ -126,7 +126,7 @@ defmodule ShelfWebWeb.SearchLive do
             <ul aria-label="Results" class="mt-3 space-y-5">
               <li :for={item <- @result["results"]} data-nav tabindex="-1">
                 <h2 class="text-lg font-semibold">
-                  <a href={"/works/#{item["id"]}"} aria-label={item["title"]} class="link">{item[
+                  <a href={"/works/#{item["id"]}"} aria-label={item["title"]} class="link link-hover">{item[
                     "title"
                   ]}</a>
                 </h2>
@@ -140,7 +140,7 @@ defmodule ShelfWebWeb.SearchLive do
                     <a
                       href={Format.read_link(passage["fileId"], passage["location"])}
                       aria-label={"Open at #{passage["where"]}"}
-                      class="flex gap-3"
+                      class="-mx-2 flex gap-3 rounded px-2 py-1 hover:bg-base-200"
                     >
                       <span class="w-24 shrink-0 opacity-60">{passage["where"]}</span>
                       <span data-snippet={passage["where"]}><%= for {text, hit} <- Format.snippet_parts(passage["snippet"]) do %>

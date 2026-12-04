@@ -100,14 +100,14 @@ defmodule ShelfWebWeb.OrganizeLive do
                 value={@pattern}
                 autocomplete="off"
                 spellcheck="false"
-                class="input input-bordered input-sm"
+                class="input input-bordered input-sm w-full font-mono"
               />
             </label>
             <button type="submit" class="btn btn-sm">Preview</button>
           </form>
 
           <%= if @preview["files"] == 0 and @preview["collisions"] == [] do %>
-            <section>
+            <section class="empty-state">
               <h2 class="text-lg font-semibold">Everything is where the pattern puts it</h2>
               <p class="opacity-70">
                 {Format.plural(@preview["unchanged"], "file", "files")} already in place.
@@ -148,19 +148,25 @@ defmodule ShelfWebWeb.OrganizeLive do
             <p :if={@preview["truncated"]} class="opacity-70">
               The list shows the first {length(@preview["moves"])} moves; all of them are made.
             </p>
-            <ul aria-label="Moves" class="text-sm">
-              <li :for={move <- @preview["moves"]} class="border-t border-base-300 py-1 break-all">
-                <span>{move["from"]}</span> <span aria-hidden="true">→</span>
+            <ul aria-label="Moves" class="panel px-4 text-sm [&>li:first-child]:border-t-0">
+              <li :for={move <- @preview["moves"]} class="move border-t border-base-300 py-2">
+                <span class="opacity-60">{move["from"]}</span>
+                <span aria-hidden="true" class="text-primary">→</span>
                 <span>{move["to"]}</span>
               </li>
             </ul>
             <section :if={@preview["collisions"] != []}>
               <h2 class="text-lg font-semibold">Left where they are</h2>
               <p class="opacity-70">The target is taken. Nothing is overwritten.</p>
-              <ul aria-label="Collisions" class="text-sm">
-                <li :for={c <- @preview["collisions"]} class="border-t border-base-300 py-1 break-all">
-                  <span>{c["from"]}</span> <span aria-hidden="true">→</span> <span>{c["to"]}</span>
-                  <span class="opacity-70">{c["reason"]}</span>
+              <ul
+                aria-label="Collisions"
+                class="panel mt-2 px-4 text-sm [&>li:first-child]:border-t-0"
+              >
+                <li :for={c <- @preview["collisions"]} class="move border-t border-base-300 py-2">
+                  <span>{c["from"]}</span>
+                  <span aria-hidden="true" class="text-error">→</span>
+                  <span><span class="opacity-60">{c["to"]}</span>
+                  <span class="badge badge-ghost badge-sm">{c["reason"]}</span></span>
                 </li>
               </ul>
             </section>
