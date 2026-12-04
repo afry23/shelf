@@ -44,7 +44,7 @@ defmodule ShelfWebWeb.ReadingListLive do
 
         <%= if @list do %>
           <%= if @list["total"] == 0 do %>
-            <section>
+            <section class="empty-state">
               <h2 class="text-lg font-semibold">Your reading list is empty</h2>
               <p class="opacity-70">
                 Put a book, a paper or an article on it from its page. A work leaves the list when you mark it as read.

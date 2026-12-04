@@ -72,7 +72,7 @@ defmodule ShelfWebWeb.TrashLive do
 
         <%= if @trash do %>
           <%= if @trash["runs"] == [] do %>
-            <p>The trash is empty.</p>
+            <p class="empty-state">The trash is empty.</p>
           <% else %>
             <p class="opacity-70">
               {Format.plural(@trash["files"], "file", "files")} ({Format.bytes(@trash["bytes"])}). Emptying the

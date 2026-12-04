@@ -78,8 +78,8 @@ defmodule ShelfWebWeb.StatsLive do
         <p :if={@error} role="alert" class="alert alert-error">{@error}</p>
 
         <%= if @stats do %>
-          <section :if={@stats["works"] > 0} class="space-y-1">
-            <p>
+          <section :if={@stats["works"] > 0} class="space-y-1 pb-2">
+            <p class="font-serif text-3xl leading-tight">
               {Format.plural(@stats["works"], "work", "works")}, {Format.plural(
                 @stats["files"],
                 "file",
@@ -94,7 +94,7 @@ defmodule ShelfWebWeb.StatsLive do
               )}
             </p>
             <p :if={@stats["formats"] != []} class="opacity-70">
-              {@stats["formats"] |> Enum.map(&"#{&1["format"]} #{&1["works"]}") |> Enum.join(", ")}
+              {@stats["formats"] |> Enum.map(&"#{&1["format"]} #{&1["files"]}") |> Enum.join(", ")}
             </p>
             <p :if={@stats["languages"] != []} class="opacity-70">
               {@stats["languages"] |> Enum.map(&"#{&1["language"]} #{&1["works"]}") |> Enum.join(", ")}
@@ -102,7 +102,7 @@ defmodule ShelfWebWeb.StatsLive do
           </section>
 
           <%= if empty?(@stats) do %>
-            <p class="opacity-70">
+            <p class="empty-state">
               Nothing read yet. Set a book to Read on its page and it shows up here.
             </p>
           <% else %>

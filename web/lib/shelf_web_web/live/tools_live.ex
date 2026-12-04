@@ -233,24 +233,24 @@ defmodule ShelfWebWeb.ToolsLive do
         </p>
         <p :if={@error} role="alert" class="alert alert-error">{@error}</p>
 
-        <section class="space-y-2">
-          <h2 class="text-lg font-semibold">Long runs</h2>
+        <section class="panel space-y-3 p-5">
+          <h2 class="text-xl font-semibold">Long runs</h2>
           <p class="opacity-70">They run in the background; their progress is on the jobs page.</p>
-          <ul class="grid gap-2">
+          <ul class="divide-y divide-base-300">
             <li
               :for={{kind, text} <- @jobs}
-              class="flex flex-wrap items-center gap-3 border-t border-base-300 pt-2"
+              class="grid items-center gap-x-4 gap-y-1 py-2 sm:grid-cols-[12rem_1fr]"
             >
               <button
                 type="button"
-                class="btn btn-sm"
+                class="btn btn-sm justify-self-start"
                 phx-click="start"
                 phx-value-kind={kind}
                 aria-label={"Start #{Jobs.kind(kind).label}"}
               >
                 {Jobs.kind(kind).label}
               </button>
-              <span class="flex-1 text-sm opacity-70">{text}</span>
+              <span class="text-sm opacity-70">{text}</span>
             </li>
           </ul>
           <form id="model-form" phx-change="model_change" class="flex items-end gap-2">
@@ -267,8 +267,8 @@ defmodule ShelfWebWeb.ToolsLive do
           </form>
         </section>
 
-        <section class="space-y-2">
-          <h2 class="text-lg font-semibold">Import from a path on the server</h2>
+        <section class="panel space-y-3 p-5">
+          <h2 class="text-xl font-semibold">Import from a path on the server</h2>
           <form
             id="import-form"
             phx-change="import_change"
@@ -319,8 +319,8 @@ defmodule ShelfWebWeb.ToolsLive do
           </form>
         </section>
 
-        <section class="space-y-2">
-          <h2 class="text-lg font-semibold">Trash</h2>
+        <section class="panel space-y-3 p-5">
+          <h2 class="text-xl font-semibold">Trash</h2>
           <%= cond do %>
             <% @trash_message -> %>
               <p role="status">{@trash_message}</p>
@@ -362,8 +362,8 @@ defmodule ShelfWebWeb.ToolsLive do
           <% end %>
         </section>
 
-        <section class="space-y-2">
-          <h2 class="text-lg font-semibold">Cite keys</h2>
+        <section class="panel space-y-3 p-5">
+          <h2 class="text-xl font-semibold">Cite keys</h2>
           <p class="opacity-70">
             Surname, year and the first word of the title, for every work without a cite key.
           </p>
@@ -378,8 +378,8 @@ defmodule ShelfWebWeb.ToolsLive do
           <p :if={@cite_message} role="status">{@cite_message}</p>
         </section>
 
-        <section class="space-y-2">
-          <h2 class="text-lg font-semibold">BibTeX file</h2>
+        <section class="panel space-y-3 p-5">
+          <h2 class="text-xl font-semibold">BibTeX file</h2>
           <p class="opacity-70">
             Takes over DOIs, venues and cite keys into the works that match the entries. The changes are shown first.
           </p>
@@ -450,8 +450,8 @@ defmodule ShelfWebWeb.ToolsLive do
           </div>
         </section>
 
-        <section class="space-y-2">
-          <h2 class="text-lg font-semibold">Notes of all works</h2>
+        <section class="panel space-y-3 p-5">
+          <h2 class="text-xl font-semibold">Notes of all works</h2>
           <p class="opacity-70">The highlights and notes of every work, as a download.</p>
           <p class="flex gap-4">
             <a

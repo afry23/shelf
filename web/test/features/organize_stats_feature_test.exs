@@ -214,7 +214,7 @@ defmodule ShelfWeb.OrganizeStatsFeatureTest do
           "authors" => 2,
           "tags" => 5,
           "readStatus" => %{"unread" => 1, "reading" => 1, "read" => 1},
-          "formats" => [%{"format" => "epub", "works" => 3}, %{"format" => "pdf", "works" => 1}],
+          "formats" => [%{"format" => "epub", "files" => 3}, %{"format" => "pdf", "files" => 1}],
           "languages" => [%{"language" => "en", "works" => 3}],
           "readWithoutDate" => 2,
           "finishedByMonth" => [
