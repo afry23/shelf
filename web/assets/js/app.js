@@ -54,6 +54,20 @@ const Hooks = {
   },
 }
 
+// A tag picked from the list of known tags is set at once, without Enter. A pick arrives as an input event without
+// an inputType (Chrome) or as a replacement (Firefox, Safari); typed text that happens to name a tag is left alone.
+Hooks.TagPick = {
+  mounted() {
+    this.el.addEventListener("input", (event) => {
+      const field = event.target
+      if (event.inputType && event.inputType !== "insertReplacementText") return
+      if (![...(field.list?.options ?? [])].some((option) => option.value === field.value)) return
+      this.pushEvent("suggest_tag", {tag: field.value})
+      field.value = ""
+    })
+  },
+}
+
 // The reader (foliate-js and pdf.js) is a script of its own, loaded when a book is opened.
 let readerScript = null
 function loadReader() {

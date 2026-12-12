@@ -1060,7 +1060,7 @@ defmodule ShelfWebWeb.WorkLive do
                 >×</button>
               </li>
             </ul>
-            <form id="tag-form" phx-submit="add_tag">
+            <form id="tag-form" phx-submit="add_tag" phx-hook="TagPick">
               <input
                 type="text"
                 name="tag"

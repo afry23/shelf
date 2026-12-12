@@ -111,6 +111,17 @@ defmodule ShelfWeb.WorkFeatureTest do
     :ok
   end
 
+  # The browser notices the pick (hook TagPick in app.js) and sends what the hook sends here.
+  defwhen ~r/^I pick the tag "(?<tag>[^"]*)" from the list of the field "(?<label>[^"]+)"$/,
+          %{tag: tag, label: label},
+          %{view: view} do
+    view
+    |> element(~s|form[phx-hook="TagPick"]:has(input[aria-label="#{label}"])|)
+    |> render_hook("suggest_tag", %{"tag" => tag})
+
+    :ok
+  end
+
   defwhen ~r/^I fill the "(?<label>[^"]+)" field with "(?<value>[^"]*)"$/,
           %{label: label, value: value},
           %{view: view} do
