@@ -132,6 +132,19 @@ Feature: A book and its details
     Then the "Remove tag architektur/ddd" button is shown
     And the field "Add a tag" offers the tags ""
 
+  Scenario Outline: A tag picked from the offered list is set at once
+    Given the app has no token
+    And the sample works
+    And the library has the tags "cloud/kubernetes, devops, architektur/ddd"
+    And I opened "/works/01J9Z3K0000000000000000001"
+    When I pick the tag "<tag>" from the list of the field "Add a tag"
+    Then the "Remove tag <tag>" button is shown
+    And the field "Add a tag" offers the tags ""
+
+    Examples:
+      | tag             |
+      | architektur/ddd |
+
   Scenario: The details are edited
     Given the app has no token
     And the sample works
