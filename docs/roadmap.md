@@ -569,6 +569,18 @@ Order: 1 → 2 → 3 → 4 → 5 → 6. Slice 7 can start after 3 and run in par
 |---|---|---|
 | Web | EPUB or PDF of a work by e-mail over SMTP ([ADR 0025](adr/0025-send-to-kindle.md)) | F-APP-25 |
 
+### M29 – Dashboard
+
+**Goal:** The statistics of the web app become charts, and every chart leads down to the works behind a number.
+
+**Status:** implemented.
+
+| Area | Content | PRD |
+|---|---|---|
+| Query | `author-is:`, `publisher-is:`, `has:year`, `has:author`, `has:language`, `has:publisher` | F-SRC-3 |
+| rpc | `stats.overview`: counts over a selection | F-STA-4 |
+| Web | dashboard in place of the statistics page | F-APP-26, F-STA-3 |
+
 ## 4. Backlog After 1.0
 
 Could items and deferred decisions:

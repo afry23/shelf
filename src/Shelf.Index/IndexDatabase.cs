@@ -47,6 +47,9 @@ public static class IndexDatabase
     /// <summary>SQL function <c>(path, value, prefix)</c>: the tag filter of the query language (F-TAG-9).</summary>
     internal const string TagMatches = "shelf_tag_matches";
 
+    /// <summary>SQL function <c>(name, wanted)</c>: <c>author-is:</c> and <c>publisher-is:</c> of the query language (F-SRC-3).</summary>
+    internal const string SameName = "shelf_same_name";
+
     public static SqliteConnection OpenWrite(string path) => OpenExisting(path, SqliteOpenMode.ReadWrite);
 
     /// <summary>
@@ -191,6 +194,10 @@ public static class IndexDatabase
             connection.CreateFunction<string, string, long, bool>(
                 TagMatches,
                 (tag, value, prefix) => prefix != 0 ? tag.StartsWith(value, StringComparison.OrdinalIgnoreCase) : TagNames.IsSameOrBelow(tag, value),
+                isDeterministic: true);
+            connection.CreateFunction<string?, string, bool>(
+                SameName,
+                (name, wanted) => name is not null && string.Equals(name.Replace("\"", string.Empty, StringComparison.Ordinal), wanted, StringComparison.OrdinalIgnoreCase),
                 isDeterministic: true);
             if (mode != SqliteOpenMode.ReadOnly && configureJournal)
             {

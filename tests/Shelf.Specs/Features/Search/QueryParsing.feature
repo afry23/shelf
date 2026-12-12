@@ -26,6 +26,9 @@ Feature: The search query language
       | -tag:devops                                  | filters: -tag:devops                                         |
       | -has:tags                                    | filters: -has:tags                                           |
       | publisher:manning                            | filters: publisher:manning                                   |
+      | author-is:"John Smith"                       | filters: author-is:"John Smith"                              |
+      | -publisher-is:Manning                        | filters: -publisher-is:Manning                               |
+      | -has:year                                    | filters: -has:year                                           |
       | PUBLISHER:Manning                            | filters: publisher:Manning                                   |
       | publisher:"Manning Publications"             | filters: publisher:"Manning Publications"                    |
       | publisher:manni*                             | filters: publisher:manni*                                    |

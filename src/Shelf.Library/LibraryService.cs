@@ -558,6 +558,24 @@ public sealed partial class LibraryService(string root, ShelfSettings settings, 
 
     public const string SortNames = "title, author, year, added, updated, readinglist";
 
+    // The query of a list: filters and saved searches, no words.
+    private SearchQuery FilterQuery(string? query)
+    {
+        SearchQuery parsed;
+        try
+        {
+            parsed = LibraryQueries.Parse(root, query ?? string.Empty);
+        }
+        catch (QueryException e)
+        {
+            throw new LibraryException(e.Message);
+        }
+
+        return parsed.Include.Count > 0
+            ? throw new LibraryException("the list takes filters only (tag: author: title: publisher: lang: year: format: status: type: series:); use search for words")
+            : parsed;
+    }
+
     /// <summary>The works that pass the filters in <paramref name="query"/>, one page, with the counts per facet.</summary>
     /// <param name="query">Filters of the query language only (<c>tag:cloud -lang:de</c>); words are refused.</param>
     public BrowsePage Browse(string? query, string sort = "title", string order = "asc", int offset = 0, int limit = BrowseOptions.DefaultLimit, string? facetSort = null)
@@ -592,21 +610,7 @@ public sealed partial class LibraryService(string root, ShelfSettings settings, 
             throw new LibraryException(e.Message);
         }
 
-        SearchQuery parsed;
-        try
-        {
-            parsed = LibraryQueries.Parse(root, query ?? string.Empty);
-        }
-        catch (QueryException e)
-        {
-            throw new LibraryException(e.Message);
-        }
-
-        if (parsed.Include.Count > 0)
-        {
-            throw new LibraryException("the list takes filters only (tag: author: title: publisher: lang: year: format: status: type: series:); use search for words");
-        }
-
+        var parsed = FilterQuery(query);
         try
         {
             using var connection = IndexDatabase.OpenRead(IndexDatabase.PathFor(root));

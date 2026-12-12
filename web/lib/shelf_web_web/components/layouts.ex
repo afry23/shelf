@@ -55,6 +55,7 @@ defmodule ShelfWebWeb.Layouts do
         <a href="/library" class="nav-link">Library</a>
         <a href="/reading-list" class="nav-link">Reading list</a>
         <a href="/highlights" class="nav-link">Highlights</a>
+        <a href="/stats" class="nav-link">Dashboard</a>
         <div class="dropdown dropdown-end">
           <div tabindex="0" role="button" class="nav-link" data-more aria-label="More pages">
             More <.icon name="hero-chevron-down-micro" class="size-4 opacity-60" />
@@ -67,7 +68,6 @@ defmodule ShelfWebWeb.Layouts do
             <li><a href="/review">Review</a></li>
             <li><a href="/duplicates">Duplicates</a></li>
             <li><a href="/organize">Organize</a></li>
-            <li><a href="/stats">Stats</a></li>
             <li><a href="/doctor">Doctor</a></li>
             <li><a href="/trash">Trash</a></li>
             <li><a href="/tools">Tools</a></li>

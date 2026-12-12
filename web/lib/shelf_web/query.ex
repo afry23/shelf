@@ -116,8 +116,18 @@ defmodule ShelfWeb.Query do
   def add(q, token), do: if(has?(q, token), do: q, else: Enum.join(tokens(q) ++ [token], " "))
   def remove(q, token), do: tokens(q) |> Enum.reject(&(&1 == token)) |> Enum.join(" ")
 
+  @doc "`q` with every filter that starts with one of `prefixes` taken out and `token` put in."
+  def replace(q, prefixes, token) do
+    kept = Enum.reject(tokens(q), &String.starts_with?(&1, prefixes))
+    Enum.join(kept ++ [token], " ")
+  end
+
   @doc "\"Format: pdf\" for `format:pdf`; the token itself for anything that is not a facet filter."
   def describe(@untagged), do: "Untagged"
+  def describe("has:" <> detail), do: "With " <> detail
+  def describe("-has:" <> detail), do: "Without " <> detail
+  def describe("author-is:" <> name), do: "Author: " <> unquoted(name)
+  def describe("publisher-is:" <> name), do: "Publisher: " <> unquoted(name)
 
   def describe(token) do
     with [_, neg, field, value] <- Regex.run(~r/^(-?)([a-z]+):(.*)$/, token),
@@ -128,6 +138,8 @@ defmodule ShelfWeb.Query do
       _ -> token
     end
   end
+
+  defp unquoted(value), do: String.trim(value, "\"")
 
   @doc "The order of one facet group inside `facetSort` (`authors:name.asc,tags:count.desc`)."
   def facet_order(facet_sort, key) do

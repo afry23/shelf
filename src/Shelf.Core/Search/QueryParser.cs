@@ -148,6 +148,8 @@ public static partial class QueryParser
             "readinglist" => FieldKind.ReadingList,
             "linked" => FieldKind.Linked,
             "has" => FieldKind.Has,
+            "author-is" => FieldKind.AuthorIs,
+            "publisher-is" => FieldKind.PublisherIs,
             _ => null,
         };
         if (kind is null)
@@ -192,9 +194,12 @@ public static partial class QueryParser
                     : throw new QueryException($"readinglist: '{value}' is not one of yes, no");
             case FieldKind.Has:
                 var thing = value.ToLowerInvariant();
-                return thing is "links" or "tags"
+                return thing is "links" or "tags" or "year" or "author" or "language" or "publisher"
                     ? new ValueFilter(FieldKind.Has, thing, negated)
-                    : throw new QueryException($"has: '{value}' is not one of links, tags");
+                    : throw new QueryException($"has: '{value}' is not one of links, tags, year, author, language, publisher");
+            case FieldKind.AuthorIs or FieldKind.PublisherIs:
+                // The whole name; quotes count for nothing, so that a button can write every name.
+                return new ValueFilter(kind.Value, value.Replace("\"", string.Empty, StringComparison.Ordinal), negated);
             case FieldKind.Linked:
                 return new ValueFilter(FieldKind.Linked, value, negated);
             case FieldKind.Type:

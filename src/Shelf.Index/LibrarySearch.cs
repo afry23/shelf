@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using Shelf.Core.Grouping;
 using Shelf.Core.Model;
 using Shelf.Core.Search;
 
@@ -408,6 +409,25 @@ public static class LibrarySearch
                     break;
                 case ValueFilter { Field: FieldKind.Has, Value: "tags" }:
                     filter.Add($"{not}EXISTS (SELECT 1 FROM work_tags wt WHERE wt.work_id = w.id)");
+                    break;
+                case ValueFilter { Field: FieldKind.Has, Value: "year" }:
+                    filter.Add($"{not}w.year IS NOT NULL");
+                    break;
+                case ValueFilter { Field: FieldKind.Has, Value: "author" }:
+                    // "Unknown Author" stands for none.
+                    filter.Add($"{not}EXISTS (SELECT 1 FROM json_each(w.authors_json) a WHERE a.value <> {{0}})", AuthorNames.UnknownAuthor);
+                    break;
+                case ValueFilter { Field: FieldKind.Has, Value: "language" }:
+                    filter.Add($"{not}w.language IS NOT NULL");
+                    break;
+                case ValueFilter { Field: FieldKind.Has, Value: "publisher" }:
+                    filter.Add($"{not}w.publisher IS NOT NULL");
+                    break;
+                case ValueFilter { Field: FieldKind.AuthorIs } author:
+                    filter.Add($"{not}EXISTS (SELECT 1 FROM json_each(w.authors_json) a WHERE {IndexDatabase.SameName}(a.value, {{0}}))", author.Value);
+                    break;
+                case ValueFilter { Field: FieldKind.PublisherIs } publisher:
+                    filter.Add($"{not}{IndexDatabase.SameName}(w.publisher, {{0}})", publisher.Value);
                     break;
                 case ValueFilter { Field: FieldKind.Has }:
                     // "has:links": the work has at least one link to a work that exists.

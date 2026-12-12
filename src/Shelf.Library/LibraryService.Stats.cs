@@ -39,4 +39,37 @@ public sealed partial class LibraryService
             [.. stats.CurrentlyReading.Select(Item)],
             [.. stats.Recent.Select(Item)]);
     }
+
+    /// <summary>The works that pass the filters of <paramref name="query"/>, counted (F-STA-4).</summary>
+    /// <exception cref="LibraryException">The query is no filter, or the index is missing or has another version.</exception>
+    public OverviewResult Overview(string? query)
+    {
+        var parsed = FilterQuery(query);
+        LibraryOverview overview;
+        try
+        {
+            using var connection = IndexDatabase.OpenRead(IndexDatabase.PathFor(root));
+            overview = LibraryOverview.Load(connection, parsed);
+        }
+        catch (IndexException e)
+        {
+            throw new LibraryException(e.Message);
+        }
+
+        static ValueCount[] Values(IReadOnlyList<FacetCount> counts) => [.. counts.Select(c => new ValueCount(c.Value, c.Count))];
+
+        return new OverviewResult(
+            overview.Total,
+            overview.Files,
+            overview.Bytes,
+            Values(overview.Formats),
+            Values(overview.Years),
+            Values(overview.Authors),
+            Values(overview.Publishers),
+            Values(overview.Languages),
+            Values(overview.Statuses),
+            Values(overview.Types),
+            Values(overview.Tags),
+            new MissingCounts(overview.WithoutTags, overview.WithoutYear, overview.WithoutAuthor, overview.WithoutLanguage, overview.WithoutPublisher));
+    }
 }

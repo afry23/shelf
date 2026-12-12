@@ -75,3 +75,5 @@ Feature: Talking to shelf rpc
     Then the call returns ok with "protocol" equal to 1
     When I call "works.browse" with {"limit": "5"}
     Then the call returns ok with "total" equal to 0
+    When I call "stats.overview"
+    Then the call returns ok with "total" equal to 0
