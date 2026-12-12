@@ -21,4 +21,7 @@ config :phoenix_live_view,
 config :phoenix,
   sort_verified_routes_query_params: true
 
+# No mail leaves the tests: the adapter sends the message to the test process.
+config :shelf_web, :mail_adapter, Swoosh.Adapters.Test
+
 config :phoenix_test, :endpoint, ShelfWebWeb.Endpoint

@@ -21,6 +21,10 @@ config :shelf_web, ShelfWebWeb.Endpoint,
   pubsub_server: ShelfWeb.PubSub,
   live_view: [signing_salt: "SsE10jOj"]
 
+# Send to Kindle (F-APP-25) talks SMTP only, so Swoosh needs no HTTP client.
+config :swoosh, api_client: false, local: false
+config :shelf_web, :mail_adapter, Swoosh.Adapters.SMTP
+
 # Configure LiveView
 config :phoenix_live_view,
   # the attribute set on all root tags. Used for Phoenix.LiveView.ColocatedCSS.

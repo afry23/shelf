@@ -109,7 +109,7 @@ Keep the token: the proxy does not replace it. Without TLS the token and the ses
 
 ## Settings
 
-Every setting of the app has an environment variable (the table in [web.md](web.md)); the image sets `SHELF_BINARY`, `SHELF_LIBRARY`, `SHELF_WEB_BIND` and `SHELF_WEB_PORT`. A reindex needs memory for the index; the embeddings need about 1.3 GB while the model is loaded.
+Every setting of the app has an environment variable (the table in [web.md](web.md)); the image sets `SHELF_BINARY`, `SHELF_LIBRARY`, `SHELF_WEB_BIND` and `SHELF_WEB_PORT`. For "Send to Kindle", set `SHELF_WEB_KINDLE_ADDRESS`, `SHELF_WEB_KINDLE_FROM` and `SHELF_WEB_SMTP_*` (with compose: in `.env`; see [web.md](web.md#send-to-kindle)). A reindex needs memory for the index; the embeddings need about 1.3 GB while the model is loaded.
 
 ## Backup and updates
 

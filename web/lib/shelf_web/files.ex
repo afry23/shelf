@@ -5,19 +5,30 @@ defmodule ShelfWeb.Files do
 
   @max_text 20_000_000
 
+  @doc "Where the file is on the server, or `{:error, message}`."
+  def path(file_id) do
+    case resolve(file_id) do
+      {:ok, %{"path" => path}} ->
+        root = Path.expand(Settings.library())
+        full = Path.expand(path, root)
+
+        if String.starts_with?(full, root <> "/"),
+          do: {:ok, full},
+          else: {:error, "the file is outside the library"}
+
+      {:error, {_, message}} ->
+        {:error, message}
+    end
+  end
+
   @doc "The text of a file (an article), or `{:error, message}`."
   def read_text(file_id) do
-    with {:ok, %{"path" => path}} <- resolve(file_id),
-         root = Path.expand(Settings.library()),
-         full = Path.expand(path, root),
-         true <-
-           String.starts_with?(full, root <> "/") or {:error, "the file is outside the library"},
+    with {:ok, full} <- path(file_id),
          {:ok, %File.Stat{type: :regular, size: size}} when size <= @max_text <-
            File.stat(full),
          {:ok, text} <- File.read(full) do
       {:ok, text}
     else
-      {:error, {_, message}} -> {:error, message}
       {:error, message} when is_binary(message) -> {:error, message}
       _ -> {:error, "The article could not be loaded."}
     end

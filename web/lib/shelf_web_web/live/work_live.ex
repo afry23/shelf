@@ -9,7 +9,7 @@ defmodule ShelfWebWeb.WorkLive do
   import ShelfWebWeb.BookComponents, only: [cover: 1]
   import ShelfWebWeb.UploadComponents, only: [upload_zone: 1]
 
-  alias ShelfWeb.{Format, Rpc}
+  alias ShelfWeb.{Format, Kindle, Rpc}
   alias ShelfWebWeb.Notes
 
   @fields [
@@ -62,7 +62,10 @@ defmodule ShelfWebWeb.WorkLive do
        online: nil,
        online_overwrite: false,
        online_pick: nil,
-       online_done: nil
+       online_done: nil,
+       kindle: false,
+       sending: nil,
+       sent: nil
      )
      |> allow_upload(:file,
        accept: :any,
@@ -93,6 +96,8 @@ defmodule ShelfWebWeb.WorkLive do
           missing: false,
           load_error: nil,
           page_title: book["title"],
+          kindle: Kindle.configured?(),
+          sent: nil,
           offered: offered_tags(id, book),
           known_tags: known_tags(),
           topic_lists: topic_lists(),
@@ -524,8 +529,41 @@ defmodule ShelfWebWeb.WorkLive do
   def handle_event("note_" <> _ = event, params, socket),
     do: {:noreply, Notes.handle(event, params, socket)}
 
+  def handle_event("send_to_kindle", %{"id" => file_id}, %{assigns: %{sending: nil}} = socket) do
+    book = socket.assigns.book
+
+    case Enum.find(Kindle.sendable(book["files"]), &(&1["id"] == file_id)) do
+      nil ->
+        {:noreply, socket}
+
+      file ->
+        {:noreply,
+         socket
+         |> assign(sending: file_id, sent: nil, action_error: nil)
+         |> start_async(:send_to_kindle, fn -> {file["name"], Kindle.send_file(book, file)} end)}
+    end
+  end
+
+  def handle_event("send_to_kindle", _params, socket), do: {:noreply, socket}
+
   def handle_event("tab", %{"tab" => tab}, socket),
     do: {:noreply, push_patch(socket, to: "/works/#{socket.assigns.id}?tab=#{tab}")}
+
+  @impl true
+  def handle_async(:send_to_kindle, result, socket) do
+    socket = assign(socket, sending: nil)
+
+    case result do
+      {:ok, {name, {:ok, address}}} ->
+        {:noreply, assign(socket, sent: "Sent #{name} to #{address}.")}
+
+      {:ok, {_name, {:error, message}}} ->
+        {:noreply, assign(socket, action_error: message)}
+
+      {:exit, _reason} ->
+        {:noreply, assign(socket, action_error: "The message could not be sent.")}
+    end
+  end
 
   defp patch(socket, changes),
     do: act(socket, "works.patch", %{"id" => socket.assigns.id, "patch" => changes})
@@ -753,6 +791,7 @@ defmodule ShelfWebWeb.WorkLive do
         tabs: tabs,
         active: active_tab(tabs, assigns.tab),
         read_file: read_file(assigns.book),
+        sendable: if(assigns.kindle, do: Kindle.sendable(assigns.book["files"]), else: []),
         fields: @fields,
         toc_file: toc_file(assigns.book)
       )
@@ -776,6 +815,17 @@ defmodule ShelfWebWeb.WorkLive do
               {resume_text(@read_file["progress"]["locator"])}
             </p>
           </div>
+          <button
+            :if={@sendable != []}
+            type="button"
+            phx-click="send_to_kindle"
+            phx-value-id={hd(@sendable)["id"]}
+            disabled={@sending != nil}
+            aria-label="Send to Kindle"
+            class="btn btn-sm w-full"
+          >
+            {if @sending, do: "Sending…", else: "Send to Kindle"}
+          </button>
           <div class="join w-full" role="group" aria-label="Reading status">
             <button
               :for={
@@ -851,6 +901,7 @@ defmodule ShelfWebWeb.WorkLive do
           </header>
 
           <p :if={@action_error} role="alert" class="alert alert-error">{@action_error}</p>
+          <p :if={@sent} role="status" class="alert">{@sent}</p>
 
           <form
             :if={@editing}
@@ -1109,6 +1160,15 @@ defmodule ShelfWebWeb.WorkLive do
                             aria-label={"Download #{file["name"]}"}
                             class="link"
                           >Download</a>
+                          <button
+                            :if={file in @sendable}
+                            type="button"
+                            class="btn btn-xs"
+                            phx-click="send_to_kindle"
+                            phx-value-id={file["id"]}
+                            disabled={@sending != nil}
+                            aria-label={"Send #{file["name"]} to Kindle"}
+                          >Send to Kindle</button>
                           <button
                             type="button"
                             class="btn btn-xs"
