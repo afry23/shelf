@@ -186,3 +186,65 @@ Feature: Web app configuration
       | https://shelf.home.lindien.de      | shelf.home.lindien.de | https  | 443  | https://shelf.home.lindien.de       |
       | http://shelf.home.lindien.de       | shelf.home.lindien.de | http   | 80   | http://shelf.home.lindien.de        |
       | https://shelf.home.lindien.de:8443 | shelf.home.lindien.de | https  | 8443 | https://shelf.home.lindien.de:8443  |
+
+  @F-APP-25 @M28
+  Scenario: Send to Kindle is off until it is set up
+    Given there is no config file
+    When the config is loaded
+    Then the config value "kindle.address" is ""
+    And the config value "kindle.smtp_port" is "587"
+    And the config value "kindle.smtp_security" is "starttls"
+
+  @F-APP-25 @M28
+  Scenario: Send to Kindle from the file and the environment
+    Given a config file:
+      """
+      [kindle]
+      address = "me@kindle.com"
+      from = "me@example.org"
+      smtp_host = "smtp.example.org"
+      smtp_username = "me"
+      """
+    And the environment variable "SHELF_WEB_SMTP_PASSWORD" is "s3cret"
+    And the environment variable "SHELF_WEB_SMTP_PORT" is "465"
+    And the environment variable "SHELF_WEB_SMTP_SECURITY" is "tls"
+    When the config is loaded
+    Then the config value "kindle.address" is "me@kindle.com"
+    And the config value "kindle.smtp_port" is "465"
+    And the config value "kindle.smtp_security" is "tls"
+    And the config value "kindle.smtp_password" is "s3cret"
+
+  @F-APP-25 @M28
+  Scenario Outline: A half or wrong setup of Send to Kindle is refused
+    Given a config file:
+      """
+      [kindle]
+      address = "me@kindle.com"
+      from = "me@example.org"
+      smtp_host = "smtp.example.org"
+      """
+    And the environment variable "<variable>" is "<value>"
+    When the config is loaded
+    Then loading fails with a message containing "<message>"
+
+    Examples:
+      | variable                 | value | message                                                   |
+      | SHELF_WEB_SMTP_PORT      | 70000 | kindle.smtp_port must be between 1 and 65535              |
+      | SHELF_WEB_SMTP_SECURITY  | ssl3  | kindle.smtp_security must be starttls, tls or none        |
+      | SHELF_WEB_KINDLE_ADDRESS | me    | kindle.address must be an e-mail address                  |
+      | SHELF_WEB_KINDLE_FROM    | me    | kindle.from must be an e-mail address                     |
+      | SHELF_WEB_SMTP_USERNAME  | me    | kindle.smtp_username and kindle.smtp_password go together |
+
+  @F-APP-25 @M28
+  Scenario Outline: A setup with a key missing names it
+    Given there is no config file
+    And the environment variable "<variable>" is "<value>"
+    When the config is loaded
+    Then loading fails with a message containing "<message>"
+
+    Examples:
+      | variable                 | value            | message                        |
+      | SHELF_WEB_KINDLE_ADDRESS | me@kindle.com    | kindle.from is required        |
+      | SHELF_WEB_KINDLE_FROM    | me@example.org   | kindle.smtp_host is required   |
+      | SHELF_WEB_SMTP_HOST      | smtp.example.org | kindle.address is required     |
+

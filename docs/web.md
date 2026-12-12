@@ -34,8 +34,34 @@ The app reads `config.toml` from `/config/shelf-web/config.toml`, or from the fi
 | `ui.page_size` | `SHELF_WEB_PAGE_SIZE` | `20` | Works per page in the library (1 to 100); the choice in the address and then the browser's choice win |
 | `ui.page_sizes` | – | `[20, 40, 60, 80, 100]` | The sizes that the page offers |
 | `jobs.history` | `SHELF_WEB_JOBS_HISTORY` | `50` | Finished jobs that are kept in memory |
+| `kindle.address` | `SHELF_WEB_KINDLE_ADDRESS` | none | The address of the Kindle, `…@kindle.com` ([Send to Kindle](#send-to-kindle)) |
+| `kindle.from` | `SHELF_WEB_KINDLE_FROM` | none | The sender; Amazon must know it |
+| `kindle.smtp_host` | `SHELF_WEB_SMTP_HOST` | none | SMTP server |
+| `kindle.smtp_port` | `SHELF_WEB_SMTP_PORT` | `587` | Port of the SMTP server |
+| `kindle.smtp_security` | `SHELF_WEB_SMTP_SECURITY` | `starttls` | `starttls`, `tls` (from the start, mostly port 465) or `none` (local server only: the password crosses in clear text) |
+| `kindle.smtp_username` | `SHELF_WEB_SMTP_USERNAME` | none | Login, together with the password |
+| `kindle.smtp_password` | `SHELF_WEB_SMTP_PASSWORD` | none | Password, often an app password of the mail provider |
 
 shelf has its own `config.toml` (`~/.config/shelf/config.toml`, in the image `/config/shelf/config.toml`); the settings of the library, such as the organize pattern or `reader.preferred_format`, stay there. The keys `web.*` of earlier versions of shelf are gone; shelf warns when it finds one.
+
+## Send to Kindle
+
+With the `kindle.*` keys set, the page of a work has the button "Send to Kindle" (the EPUB, else the PDF), and the tab Files one for each EPUB and PDF. Without them there is no button. `address`, `from` and `smtp_host` go together.
+
+```toml
+[kindle]
+address = "name_1234@kindle.com"
+from = "me@example.org"
+smtp_host = "smtp.example.org"
+smtp_port = 587
+smtp_username = "me@example.org"
+# better from the environment: SHELF_WEB_SMTP_PASSWORD
+smtp_password = "app password"
+```
+
+At Amazon, under "Manage Your Content and Devices" → "Preferences" → "Personal Document Settings": find the address of the Kindle, and add `from` to the "Approved Personal Document E-mail List". Otherwise Amazon drops the message.
+
+A file may have 50 MB at most; many mail providers allow less (often 25 MB), and their answer is shown. That the mail server took the message does not mean that Amazon took the document: Amazon reports a problem by e-mail.
 
 ## Access
 

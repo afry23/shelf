@@ -559,6 +559,16 @@ Order: 1 → 2 → 3 → 4 → 5 → 6. Slice 7 can start after 3 and run in par
 | Interfaces | `shelf readlist … --list`, rpc `lists.*`, MCP tools | F-LST-6 to F-LST-8 |
 | Web | overview of the lists, page of a list, lists on the page of a work and in the selection of the library | F-APP-24 |
 
+### M28 – Send to Kindle
+
+**Goal:** A book goes from its page in the web app to the Kindle with one click.
+
+**Status:** implemented.
+
+| Area | Content | PRD |
+|---|---|---|
+| Web | EPUB or PDF of a work by e-mail over SMTP ([ADR 0025](adr/0025-send-to-kindle.md)) | F-APP-25 |
+
 ## 4. Backlog After 1.0
 
 Could items and deferred decisions:

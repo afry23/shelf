@@ -377,7 +377,7 @@ Only once, to download the model (`shelf model install`). Offline: `shelf model 
 That is expected on thousands of books (CPU only). It runs in the background, can be interrupted, and resumes where it stopped.
 
 **Does shelf send data anywhere?**
-No telemetry. Network access happens only for the model download, for `shelf enrich` (ISBN, title and author of one work go to Open Library and Google Books; for a paper the DOI, arXiv ID, title and author go to Crossref and arXiv), for `shelf fetch` and "Add paper" in the web app (the DOI or arXiv ID goes to Crossref, arXiv and, if `fetch.unpaywall_email` is set, to Unpaywall together with that address), and for `shelf import --from rclone:...` (done by your own `rclone`). Nothing else goes online, and these commands only when you run them.
+No telemetry. Network access happens only for the model download, for `shelf enrich` (ISBN, title and author of one work go to Open Library and Google Books; for a paper the DOI, arXiv ID, title and author go to Crossref and arXiv), for `shelf fetch` and "Add paper" in the web app (the DOI or arXiv ID goes to Crossref, arXiv and, if `fetch.unpaywall_email` is set, to Unpaywall together with that address), for `shelf import --from rclone:...` (done by your own `rclone`), and for "Send to Kindle" in the web app (the file of one book goes to your SMTP server and on to Amazon; [docs/web.md](docs/web.md#send-to-kindle)). Nothing else goes online, and these commands only when you run them.
 
 **Can I make the web app reachable from my network?**
 Yes: set `SHELF_WEB_BIND=0.0.0.0` and `SHELF_WEB_TOKEN=<secret>` (in the container this is the default). A token is required for every non-loopback address. Put a TLS reverse proxy in front for anything beyond a trusted LAN.

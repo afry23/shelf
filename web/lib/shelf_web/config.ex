@@ -13,8 +13,20 @@ defmodule ShelfWeb.Config do
     shelf: %{binary: "/app/shelf", library: "/library"},
     rpc: %{pool_size: 2, timeout_ms: 30_000},
     ui: %{page_size: 20, page_sizes: [20, 40, 60, 80, 100]},
-    jobs: %{history: 50}
+    jobs: %{history: 50},
+    # Send to Kindle (F-APP-25) is off while none of the keys without a default is set.
+    kindle: %{
+      address: nil,
+      from: nil,
+      smtp_host: nil,
+      smtp_port: 587,
+      smtp_security: "starttls",
+      smtp_username: nil,
+      smtp_password: nil
+    }
   }
+
+  @smtp_securities ~w(starttls tls none)
 
   # {section, key, environment variables in order of precedence, type}
   @env [
@@ -28,7 +40,14 @@ defmodule ShelfWeb.Config do
     {:rpc, :pool_size, ["SHELF_WEB_POOL_SIZE"], :pos_int},
     {:rpc, :timeout_ms, ["SHELF_WEB_RPC_TIMEOUT_MS"], :pos_int},
     {:ui, :page_size, ["SHELF_WEB_PAGE_SIZE"], :pos_int},
-    {:jobs, :history, ["SHELF_WEB_JOBS_HISTORY"], :pos_int}
+    {:jobs, :history, ["SHELF_WEB_JOBS_HISTORY"], :pos_int},
+    {:kindle, :address, ["SHELF_WEB_KINDLE_ADDRESS"], :string},
+    {:kindle, :from, ["SHELF_WEB_KINDLE_FROM"], :string},
+    {:kindle, :smtp_host, ["SHELF_WEB_SMTP_HOST"], :string},
+    {:kindle, :smtp_port, ["SHELF_WEB_SMTP_PORT"], :port},
+    {:kindle, :smtp_security, ["SHELF_WEB_SMTP_SECURITY"], :string},
+    {:kindle, :smtp_username, ["SHELF_WEB_SMTP_USERNAME"], :string},
+    {:kindle, :smtp_password, ["SHELF_WEB_SMTP_PASSWORD"], :string}
   ]
 
   @type t :: %{required(atom) => %{required(atom) => term}}
@@ -70,6 +89,9 @@ defmodule ShelfWeb.Config do
       if errors == [], do: {:ok, config}, else: {:error, Enum.reverse(errors)}
     end
   end
+
+  @doc "The settings of Send to Kindle when nothing is set."
+  def kindle_defaults, do: @defaults.kindle
 
   @doc "Like `load/1`, but raises with every problem in the message."
   @spec load!(keyword) :: t
@@ -199,7 +221,61 @@ defmodule ShelfWeb.Config do
     |> validate_bind(config)
     |> validate_public_url(config)
     |> validate_secret(config, opts)
+    |> validate_kindle(config)
   end
+
+  # A message names the key, never the value: one of them is a password.
+  defp validate_kindle(errors, %{kindle: kindle}) do
+    keys = [:address, :from, :smtp_host, :smtp_username, :smtp_password]
+    values = Enum.map(keys, &{&1, Map.fetch!(kindle, &1)})
+    set = for {key, value} <- values, value not in [nil, ""], do: key
+
+    errors
+    |> check(port?(kindle.smtp_port), "kindle.smtp_port must be between 1 and 65535")
+    |> check(
+      kindle.smtp_security in @smtp_securities,
+      "kindle.smtp_security must be starttls, tls or none"
+    )
+    |> validate_kindle_setup(kindle, set)
+  end
+
+  defp validate_kindle_setup(errors, _kindle, []), do: errors
+
+  defp validate_kindle_setup(errors, kindle, set) do
+    errors =
+      Enum.reduce(
+        [
+          address: "SHELF_WEB_KINDLE_ADDRESS",
+          from: "SHELF_WEB_KINDLE_FROM",
+          smtp_host: "SHELF_WEB_SMTP_HOST"
+        ],
+        errors,
+        fn {key, variable}, acc ->
+          check(acc, key in set, "kindle.#{key} is required (#{variable}) to send to a Kindle")
+        end
+      )
+
+    errors =
+      Enum.reduce([:address, :from], errors, fn key, acc ->
+        check(
+          acc,
+          key not in set or email?(kindle[key]),
+          "kindle.#{key} must be an e-mail address"
+        )
+      end)
+
+    errors
+    |> check(
+      Enum.all?(set, &is_binary(kindle[&1])),
+      "the keys of kindle, but for smtp_port, must be texts"
+    )
+    |> check(
+      :smtp_username in set == :smtp_password in set,
+      "kindle.smtp_username and kindle.smtp_password go together"
+    )
+  end
+
+  defp email?(value), do: is_binary(value) and value =~ ~r/\A[^@\s<>,;]+@[^@\s<>,;]+\z/
 
   defp validate_page_sizes(errors, %{ui: %{page_size: size, page_sizes: sizes}}) do
     cond do

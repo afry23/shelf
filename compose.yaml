@@ -20,6 +20,14 @@ services:
       SECRET_KEY_BASE: ${SECRET_KEY_BASE:?SECRET_KEY_BASE in .env setzen}
       # Hinter einem Proxy: die Adresse der Seite, z. B. http://shelf.home.lindien.de (leer = direkt erreichbar).
       SHELF_WEB_PUBLIC_URL: ${SHELF_WEB_PUBLIC_URL:-}
+      # "Send to Kindle" (leer = aus, siehe docs/web.md). Adresse, Absender und Server gehören zusammen.
+      SHELF_WEB_KINDLE_ADDRESS: ${SHELF_WEB_KINDLE_ADDRESS:-}
+      SHELF_WEB_KINDLE_FROM: ${SHELF_WEB_KINDLE_FROM:-}
+      SHELF_WEB_SMTP_HOST: ${SHELF_WEB_SMTP_HOST:-}
+      SHELF_WEB_SMTP_PORT: ${SHELF_WEB_SMTP_PORT:-}
+      SHELF_WEB_SMTP_SECURITY: ${SHELF_WEB_SMTP_SECURITY:-}
+      SHELF_WEB_SMTP_USERNAME: ${SHELF_WEB_SMTP_USERNAME:-}
+      SHELF_WEB_SMTP_PASSWORD: ${SHELF_WEB_SMTP_PASSWORD:-}
     volumes:
       # Bücher, index.db und Modelle. Ordner muss UID 10001 gehören (chown) oder named volume nehmen.
       - ${SHELF_LIBRARY:-./library}:/library

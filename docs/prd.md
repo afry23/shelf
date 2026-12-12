@@ -504,6 +504,7 @@ The web interface is a Phoenix LiveView app in `web/` (ADR 0023). It reads the l
 | F-APP-22 | One container image holds shelf and the app; the library and the configuration are volumes (`docs/howto-docker.md`). | M |
 | F-APP-23 | The tags are a folder tree in the sidebar of the library, in place of a flat facet: folders open and close, each has the number of works in and below it, a click shows one folder, "Untagged" the works without a tag. A folder is renamed (onto an existing name: merged after a second click) or deleted after a second click. | S |
 | F-APP-24 | Topic lists (F-LST): the page "Reading list" shows the lists with their progress and makes new ones; a list has its own page (`/reading-list/{id}`) with the works in order, buttons to move them up and down, to mark them as read and to take them off, and to rename or delete the list (after a second click). The page of a work ticks its lists and makes a new one; the selected works of the library are added to a list together. | S |
+| F-APP-25 | Send to Kindle: the page of a work sends its EPUB, else its PDF, and the tab Files a chosen one, by e-mail to the Kindle address over the SMTP server of the app's settings (`[kindle]`). Files up to 50 MB; no notes files, MOBI, AZW3 or articles. Without the settings there is no button; half a setup stops the start and names the keys. The server's certificate is checked. | C |
 
 ### 8.2 Views
 
@@ -582,7 +583,7 @@ Reference: 10,000 works, approx. 15,000 files, Apple M-series or a current x64 l
 ### 9.4 Privacy
 
 - No telemetry.
-- Network access only for the model download, the optional, explicitly triggered online metadata lookup (`shelf enrich`: ISBN, title and author of one work go to Open Library and Google Books), and the explicitly triggered `rclone` call of `shelf import --from` (shelf itself opens no connection for it).
+- Network access only for the model download, the optional, explicitly triggered online metadata lookup (`shelf enrich`: ISBN, title and author of one work go to Open Library and Google Books), the explicitly triggered `rclone` call of `shelf import --from` (shelf itself opens no connection for it), and the explicitly triggered "Send to Kindle" of the web app (the file and the title of one work go to the configured SMTP server and on to Amazon, F-APP-25).
 
 ## 10. Architecture
 

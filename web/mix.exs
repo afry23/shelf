@@ -21,7 +21,7 @@ defmodule ShelfWeb.MixProject do
   def application do
     [
       mod: {ShelfWeb.Application, []},
-      extra_applications: [:logger, :runtime_tools]
+      extra_applications: [:logger, :runtime_tools, :ssl, :public_key]
     ]
   end
 
@@ -71,6 +71,8 @@ defmodule ShelfWeb.MixProject do
       {:earmark, "~> 1.4"},
       {:html_sanitize_ex, "~> 1.4"},
       {:toml, "~> 0.7.0"},
+      {:swoosh, "~> 1.31"},
+      {:gen_smtp, "~> 1.3"},
       {:cabbage, "~> 0.4.1", only: :test},
       {:phoenix_test, "~> 0.14.0", only: :test, runtime: false}
     ]
