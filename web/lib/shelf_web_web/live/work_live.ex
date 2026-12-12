@@ -9,7 +9,7 @@ defmodule ShelfWebWeb.WorkLive do
   import ShelfWebWeb.BookComponents, only: [cover: 1]
   import ShelfWebWeb.UploadComponents, only: [upload_zone: 1]
 
-  alias ShelfWeb.{Format, Kindle, Rpc}
+  alias ShelfWeb.{Drive, Format, Kindle, Rpc}
   alias ShelfWebWeb.Notes
 
   @fields [
@@ -65,6 +65,8 @@ defmodule ShelfWebWeb.WorkLive do
        online_done: nil,
        kindle: false,
        sending: nil,
+       drive: false,
+       uploading: nil,
        sent: nil
      )
      |> allow_upload(:file,
@@ -97,6 +99,7 @@ defmodule ShelfWebWeb.WorkLive do
           load_error: nil,
           page_title: book["title"],
           kindle: Kindle.configured?(),
+          drive: Drive.configured?(),
           sent: nil,
           offered: offered_tags(id, book),
           known_tags: known_tags(),
@@ -546,10 +549,40 @@ defmodule ShelfWebWeb.WorkLive do
 
   def handle_event("send_to_kindle", _params, socket), do: {:noreply, socket}
 
+  def handle_event("upload_to_drive", %{"id" => file_id}, %{assigns: %{uploading: nil}} = socket) do
+    case Enum.find(socket.assigns.book["files"], &(&1["id"] == file_id)) do
+      nil ->
+        {:noreply, socket}
+
+      file ->
+        {:noreply,
+         socket
+         |> assign(uploading: file_id, sent: nil, action_error: nil)
+         |> start_async(:upload_to_drive, fn -> {file["name"], Drive.upload_file(file)} end)}
+    end
+  end
+
+  def handle_event("upload_to_drive", _params, socket), do: {:noreply, socket}
+
   def handle_event("tab", %{"tab" => tab}, socket),
     do: {:noreply, push_patch(socket, to: "/works/#{socket.assigns.id}?tab=#{tab}")}
 
   @impl true
+  def handle_async(:upload_to_drive, result, socket) do
+    socket = assign(socket, uploading: nil)
+
+    case result do
+      {:ok, {name, {:ok, destination}}} ->
+        {:noreply, assign(socket, sent: "Uploaded #{name} to #{destination}.")}
+
+      {:ok, {_name, {:error, message}}} ->
+        {:noreply, assign(socket, action_error: message)}
+
+      {:exit, _reason} ->
+        {:noreply, assign(socket, action_error: "The file could not be uploaded.")}
+    end
+  end
+
   def handle_async(:send_to_kindle, result, socket) do
     socket = assign(socket, sending: nil)
 
@@ -792,6 +825,7 @@ defmodule ShelfWebWeb.WorkLive do
         active: active_tab(tabs, assigns.tab),
         read_file: read_file(assigns.book),
         sendable: if(assigns.kindle, do: Kindle.sendable(assigns.book["files"]), else: []),
+        drive_file: if(assigns.drive, do: Drive.preferred(assigns.book["files"])),
         fields: @fields,
         toc_file: toc_file(assigns.book)
       )
@@ -825,6 +859,17 @@ defmodule ShelfWebWeb.WorkLive do
             class="btn btn-sm w-full"
           >
             {if @sending, do: "Sending…", else: "Send to Kindle"}
+          </button>
+          <button
+            :if={@drive_file}
+            type="button"
+            phx-click="upload_to_drive"
+            phx-value-id={@drive_file["id"]}
+            disabled={@uploading != nil}
+            aria-label="Upload to Drive"
+            class="btn btn-sm w-full"
+          >
+            {if @uploading, do: "Uploading…", else: "Upload to Drive"}
           </button>
           <div class="join w-full" role="group" aria-label="Reading status">
             <button
@@ -1169,6 +1214,15 @@ defmodule ShelfWebWeb.WorkLive do
                             disabled={@sending != nil}
                             aria-label={"Send #{file["name"]} to Kindle"}
                           >Send to Kindle</button>
+                          <button
+                            :if={@drive}
+                            type="button"
+                            class="btn btn-xs"
+                            phx-click="upload_to_drive"
+                            phx-value-id={file["id"]}
+                            disabled={@uploading != nil}
+                            aria-label={"Upload #{file["name"]} to Drive"}
+                          >Upload to Drive</button>
                           <button
                             type="button"
                             class="btn btn-xs"

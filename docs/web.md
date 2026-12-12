@@ -41,6 +41,7 @@ The app reads `config.toml` from `/config/shelf-web/config.toml`, or from the fi
 | `kindle.smtp_security` | `SHELF_WEB_SMTP_SECURITY` | `starttls` | `starttls`, `tls` (from the start, mostly port 465) or `none` (local server only: the password crosses in clear text) |
 | `kindle.smtp_username` | `SHELF_WEB_SMTP_USERNAME` | none | Login, together with the password |
 | `kindle.smtp_password` | `SHELF_WEB_SMTP_PASSWORD` | none | Password, often an app password of the mail provider |
+| `drive.remote` | `SHELF_WEB_DRIVE_REMOTE` | none | rclone folder for [Upload to Drive](#upload-to-drive), e.g. `gdrive:Books` |
 
 shelf has its own `config.toml` (`~/.config/shelf/config.toml`, in the image `/config/shelf/config.toml`); the settings of the library, such as the organize pattern or `reader.preferred_format`, stay there. The keys `web.*` of earlier versions of shelf are gone; shelf warns when it finds one.
 
@@ -62,6 +63,23 @@ smtp_password = "app password"
 At Amazon, under "Manage Your Content and Devices" → "Preferences" → "Personal Document Settings": find the address of the Kindle, and add `from` to the "Approved Personal Document E-mail List". Otherwise Amazon drops the message.
 
 A file may have 50 MB at most; many mail providers allow less (often 25 MB), and their answer is shown. That the mail server took the message does not mean that Amazon took the document: Amazon reports a problem by e-mail.
+
+## Upload to Drive
+
+With `drive.remote` set, the page of a work has the button "Upload to Drive" (the EPUB, else the PDF, else the first book file), and the tab Files one for every file. The app copies the file with `rclone copyto` to `<remote>/<path inside the library>`; a second upload replaces it. Of a Markdown article only the `.md` file goes, without its images.
+
+```toml
+[drive]
+remote = "gdrive:Books"
+```
+
+Setup:
+
+1. Install [rclone](https://rclone.org) where the app runs (the image has it) and make a Google Drive remote with `rclone config`. The scope `drive.file` is enough: rclone then sees only what it uploaded itself.
+2. Check it: `rclone lsd gdrive:`.
+3. In a container, copy the `rclone.conf` (`rclone config file` shows where it is) into a folder of its own and mount it as `/config/rclone`. The folder and the file must be writable for UID 10001, because rclone stores renewed tokens there. On a machine without a browser, make the remote on another one (`rclone authorize`).
+
+The app holds no cloud credentials. An encrypted rclone config needs `RCLONE_CONFIG_PASS` in the environment of the app. Any other rclone remote (Dropbox, OneDrive, …) works the same way.
 
 ## Access
 

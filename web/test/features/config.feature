@@ -248,3 +248,42 @@ Feature: Web app configuration
       | SHELF_WEB_KINDLE_FROM    | me@example.org   | kindle.smtp_host is required   |
       | SHELF_WEB_SMTP_HOST      | smtp.example.org | kindle.address is required     |
 
+  @F-APP-27 @M30
+  Scenario: Upload to Drive is off until it is set up
+    Given there is no config file
+    When the config is loaded
+    Then the config value "drive.remote" is ""
+
+  @F-APP-27 @M30
+  Scenario: The Drive folder from the config file
+    Given a config file:
+      """
+      [drive]
+      remote = "gdrive:Books"
+      """
+    When the config is loaded
+    Then the config value "drive.remote" is "gdrive:Books"
+
+  @F-APP-27 @M30
+  Scenario: The Drive folder from the environment wins over the file
+    Given a config file:
+      """
+      [drive]
+      remote = "gdrive:Books"
+      """
+    And the environment variable "SHELF_WEB_DRIVE_REMOTE" is "other:Shelf"
+    When the config is loaded
+    Then the config value "drive.remote" is "other:Shelf"
+
+  @F-APP-27 @M30
+  Scenario Outline: A remote that rclone would take for something else is refused
+    Given there is no config file
+    And the environment variable "SHELF_WEB_DRIVE_REMOTE" is "<value>"
+    When the config is loaded
+    Then loading fails with a message containing "drive.remote"
+
+    Examples:
+      | value        |
+      | Books        |
+      | /data/books  |
+      | --config:x   |

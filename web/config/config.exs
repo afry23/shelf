@@ -25,6 +25,9 @@ config :shelf_web, ShelfWebWeb.Endpoint,
 config :swoosh, api_client: false, local: false
 config :shelf_web, :mail_adapter, Swoosh.Adapters.SMTP
 
+# Upload to Drive (F-APP-27): the program that copies the file, looked up on the PATH.
+config :shelf_web, :rclone, "rclone"
+
 # Configure LiveView
 config :phoenix_live_view,
   # the attribute set on all root tags. Used for Phoenix.LiveView.ColocatedCSS.

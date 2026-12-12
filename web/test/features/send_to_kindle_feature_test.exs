@@ -7,6 +7,7 @@ defmodule ShelfWeb.SendToKindleFeatureTest do
   import Swoosh.TestAssertions
   import_steps(ShelfWeb.HttpSteps)
   import_steps(ShelfWeb.LiveSteps)
+  import_steps(ShelfWeb.FileSteps)
 
   @endpoint ShelfWebWeb.Endpoint
 
@@ -36,40 +37,6 @@ defmodule ShelfWeb.SendToKindleFeatureTest do
     })
   end
 
-  defgiven ~r/^the work "(?<id>[^"]+)" has only the files "(?<names>[^"]+)"$/,
-           %{id: id, names: names},
-           _state do
-    files =
-      for name <- String.split(names, ", ") do
-        %{
-          "id" => id <> "~" <> name,
-          "name" => name,
-          "format" => name |> Path.extname() |> String.trim_leading("."),
-          "sizeBytes" => 5000,
-          "pages" => nil,
-          "progress" => nil,
-          "role" => "book"
-        }
-      end
-
-    works = fixtures()["works"]
-    put_fixture("works", put_in(works[id]["files"], files))
-    :ok
-  end
-
-  defgiven ~r/^the files of the work "(?<id>[^"]+)" are in the library$/, %{id: id}, _state do
-    dir = tmp_dir("kindle")
-    ShelfWeb.Http.with_library(dir)
-
-    for file <- fixtures()["works"][id]["files"] do
-      path = Path.join(dir, file["name"])
-      File.write!(path, "content of " <> file["name"])
-      resolve(file, path)
-    end
-
-    {:ok, %{library: dir}}
-  end
-
   defgiven ~r/^the library file "(?<name>[^"]+)" has (?<bytes>\d+) bytes$/,
            %{name: name, bytes: bytes},
            %{library: dir} do
@@ -77,17 +44,6 @@ defmodule ShelfWeb.SendToKindleFeatureTest do
     {:ok, _} = :file.position(io, String.to_integer(bytes))
     :ok = :file.truncate(io)
     :ok = File.close(io)
-    :ok
-  end
-
-  defgiven ~r/^shelf resolves the file of the work "(?<id>[^"]+)" to a path outside the library$/,
-           %{id: id},
-           _state do
-    ShelfWeb.Http.with_library(tmp_dir("kindle"))
-    outside = Path.join(tmp_dir("outside"), "secret.epub")
-    File.write!(outside, "secret")
-    [file] = fixtures()["works"][id]["files"]
-    resolve(file, outside)
     :ok
   end
 
@@ -199,12 +155,4 @@ defmodule ShelfWeb.SendToKindleFeatureTest do
     on_exit(fn -> Application.put_env(:shelf_web, :mail_adapter, previous) end)
     :ok
   end
-
-  defp resolve(file, path) do
-    put_fixture("files.resolve:" <> file["id"], %{
-      "result" => %{"path" => path, "name" => file["name"], "format" => file["format"]}
-    })
-  end
-
-  defp fixtures, do: System.fetch_env!("FAKE_SHELF_FIXTURES") |> File.read!() |> JSON.decode!()
 end

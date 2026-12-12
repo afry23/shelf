@@ -506,6 +506,7 @@ The web interface is a Phoenix LiveView app in `web/` (ADR 0023). It reads the l
 | F-APP-24 | Topic lists (F-LST): the page "Reading list" shows the lists with their progress and makes new ones; a list has its own page (`/reading-list/{id}`) with the works in order, buttons to move them up and down, to mark them as read and to take them off, and to rename or delete the list (after a second click). The page of a work ticks its lists and makes a new one; the selected works of the library are added to a list together. | S |
 | F-APP-25 | Send to Kindle: the page of a work sends its EPUB, else its PDF, and the tab Files a chosen one, by e-mail to the Kindle address over the SMTP server of the app's settings (`[kindle]`). Files up to 50 MB; no notes files, MOBI, AZW3 or articles. Without the settings there is no button; half a setup stops the start and names the keys. The server's certificate is checked. | C |
 | F-APP-26 | Dashboard (`/stats`): the counts of F-STA-4 as bar and column charts; authors also by the number of their works (1, 2, 3–5, 6–10, 11 or more). Every bar is a link that adds a filter: the whole dashboard counts the works that pass, they are listed below with pages, and the selection opens in the library. Years zoom from the decade to the year, tags folder by folder. The filters are in the address and are taken off one by one or all at once. | S |
+| F-APP-27 | Upload to Drive: the page of a work copies its preferred book file (EPUB, else PDF, else the first), and the tab Files any file, into a folder of a cloud remote with the person's own `rclone` (`drive.remote`, e.g. `gdrive:Books`). The file keeps its path inside the library; a second upload replaces it. The app holds no cloud credentials. Without the setting there is no button; a value that is no rclone remote stops the start and names the key. | C |
 
 ### 8.2 Views
 
@@ -585,7 +586,7 @@ Reference: 10,000 works, approx. 15,000 files, Apple M-series or a current x64 l
 ### 9.4 Privacy
 
 - No telemetry.
-- Network access only for the model download, the optional, explicitly triggered online metadata lookup (`shelf enrich`: ISBN, title and author of one work go to Open Library and Google Books), the explicitly triggered `rclone` call of `shelf import --from` (shelf itself opens no connection for it), and the explicitly triggered "Send to Kindle" of the web app (the file and the title of one work go to the configured SMTP server and on to Amazon, F-APP-25).
+- Network access only for the model download, the optional, explicitly triggered online metadata lookup (`shelf enrich`: ISBN, title and author of one work go to Open Library and Google Books), the explicitly triggered `rclone` call of `shelf import --from` (shelf itself opens no connection for it), the explicitly triggered "Send to Kindle" of the web app (the file and the title of one work go to the configured SMTP server and on to Amazon, F-APP-25) and the explicitly triggered "Upload to Drive" of the web app (one file, with its path inside the library, goes through `rclone` to the configured remote, F-APP-27).
 
 ## 10. Architecture
 
