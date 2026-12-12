@@ -194,6 +194,7 @@ internal sealed class RpcMethods
         t["tags.list"] = (s, _, _) => To(s.ListTags(), json.TagTree);
         t["tags.rename"] = (s, p, _) => To(s.RenameTag(p.RequiredText("from"), p.RequiredText("to")), json.TagMoveResult);
         t["tags.merge"] = (s, p, _) => To(s.MergeTag(p.RequiredText("from"), p.RequiredText("into")), json.TagMoveResult);
+        t["tags.delete"] = (s, p, _) => To(s.DeleteTag(p.RequiredText("tag")), json.TagDeleteResult);
         t["savedSearches.list"] = (s, _, _) => To(s.ListSavedSearches(), json.SavedSearchList);
         t["savedSearches.save"] = (s, p, _) => To(s.SaveSearch(p.RequiredText("name"), p.Text("query") ?? string.Empty), json.SavedSearchItem);
         t["savedSearches.remove"] = (s, p, _) =>

@@ -333,7 +333,8 @@ public sealed record TagChange(string Id, string Title, string[] Tags, int Chang
 
 public sealed record TagNode(string Name, string Path, int Works, int Direct, TagNode[] Children);
 
-public sealed record TagTree(int Tags, TagNode[] Roots);
+/// <param name="Untagged">The works without a tag (F-TAG-9).</param>
+public sealed record TagTree(int Tags, int Untagged, TagNode[] Roots);
 
 public sealed record DuplicateEntry(string Id, string Title, string Path, long SizeBytes, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? Pages);
 
@@ -367,6 +368,9 @@ public sealed record FileLocation(Ulid Work, string Title, string Name, string F
 
 /// <summary>What renaming or merging a tag did: the names, and the number of works whose tags changed (F-TAG-4).</summary>
 public sealed record TagMoveResult(string From, string To, int Changed);
+
+/// <summary>What deleting a tag did (F-TAG-7).</summary>
+public sealed record TagDeleteResult(string Tag, int Changed);
 
 /// <summary>A work that an uncertain file may belong to; <paramref name="Title"/> is null when the index does not know the work.</summary>
 public sealed record ReviewCandidateItem(

@@ -361,13 +361,20 @@ public static class LibrarySearch
             var not = f.Negated ? "NOT " : string.Empty;
             switch (f)
             {
+                case TextFilter { Field: FieldKind.Tag } tag:
+                    // A folder: the tag itself and what is below it; with a star, every path that starts so (F-TAG-9).
+                    var path = TagNames.TryNormalize(tag.Term.Text.TrimEnd(TagNames.Separator), out var name, out _) ? name : tag.Term.Text;
+                    filter.Add(
+                        $"w.id {not}IN (SELECT wt.work_id FROM work_tags wt JOIN tags tg ON tg.id = wt.tag_id WHERE {IndexDatabase.TagMatches}(tg.path, {{0}}, {{1}}))",
+                        path,
+                        tag.Term.Prefix ? 1 : 0);
+                    break;
                 case TextFilter text:
                     var columns = text.Field switch
                     {
                         FieldKind.Author => "authors",
                         FieldKind.Title => "{title subtitle}",
-                        FieldKind.Publisher => "publisher",
-                        _ => "tags",
+                        _ => "publisher",
                     };
                     filter.Add($"w.seq {not}IN (SELECT rowid FROM works_fts WHERE works_fts MATCH {{0}})", $"{columns} : {Phrase(text.Term)}");
                     break;
@@ -398,6 +405,9 @@ public static class LibrarySearch
                 case ValueFilter { Field: FieldKind.ReadingList } onList:
                     // "yes" is a work with a time on the list; a negation turns the answer around.
                     filter.Add(onList.Value == "yes" != f.Negated ? "w.reading_list_at IS NOT NULL" : "w.reading_list_at IS NULL");
+                    break;
+                case ValueFilter { Field: FieldKind.Has, Value: "tags" }:
+                    filter.Add($"{not}EXISTS (SELECT 1 FROM work_tags wt WHERE wt.work_id = w.id)");
                     break;
                 case ValueFilter { Field: FieldKind.Has }:
                     // "has:links": the work has at least one link to a work that exists.

@@ -200,6 +200,9 @@ Acceptance check (criterion 1, `Features/Grouping/Calibration.feature`): generat
 | F-TAG-4 | Rename and merge tags library-wide: `shelf tag rename`, `shelf tag merge`. | M |
 | F-TAG-5 | Tag overview with the number of works per tag. | M |
 | F-TAG-6 | Tag suggestions based on semantic similarity to already tagged works: the tags of the 10 works most like a work, without the tags it has, each with the number of those works that carry it and their share of the similarity. Nothing is changed unless a person applies them. Available as `shelf tag suggest <work> [--limit] [--apply]`, `GET /api/v1/works/{id}/tag-suggestions`, the MCP tool `suggest_tags` (read-only) and as clickable suggestions on the work page. Needs the embeddings, not the model. | S |
+| F-TAG-7 | A tag is deleted library-wide with the tags below it: `shelf tag delete <tag>`. The works stay; one `shelf undo` brings the tags back. | S |
+| F-TAG-8 | Upper and lower case do not tell tags apart. A new tag takes, level by level, the spelling the library already uses; a rename may change the case only. Two spellings that are already there are shown as one tag until a rename unifies them. | S |
+| F-TAG-9 | Tags are folders in a search: `tag:a/b` is that tag and everything below it, not a part of a path (`tag:b` does not find `a/b`); `tag:a/b*` is every path that starts so. `-has:tags` is the works without a tag. | S |
 
 ### 6.6 Search (Metadata and Full Text)
 
@@ -207,7 +210,7 @@ Acceptance check (criterion 1, `Features/Grouping/Calibration.feature`): generat
 |---|---|---|
 | F-SRC-1 | Full-text index over metadata and book content using SQLite FTS5. | M |
 | F-SRC-2 | Ranking with BM25. Metadata fields (title, author) are weighted higher than content. | M |
-| F-SRC-3 | Query language: free text, phrases `"..."`, field filters (`author:`, `title:`, `tag:`, `publisher:`, `lang:`, `year:>2015`, `format:pdf`, `status:unread`, `type:paper`, `series:"The Pragmatic Programmer"`), negation `-tag:x`, prefix `kube*`. | M |
+| F-SRC-3 | Query language: free text, phrases `"..."`, field filters (`author:`, `title:`, `tag:`, `publisher:`, `lang:`, `year:>2015`, `format:pdf`, `status:unread`, `type:paper`, `series:"The Pragmatic Programmer"`), negation `-tag:x`, `has:tags`, prefix `kube*`. | M |
 | F-SRC-4 | Fuzzy search for typos in title and author via trigrams. | S |
 | F-SRC-5 | Content hits with snippet and location: page (PDF) or chapter + CFI (EPUB). | M |
 | F-SRC-6 | Language-dependent stemming for German and English. | S |
@@ -373,7 +376,7 @@ shelf enrich <work-id> [--apply] [--overwrite] [--pick n] [--source s] [--no-cov
 shelf fetch <doi or arXiv ID>                 Load a paper (metadata + open-access PDF) as a new work
 shelf export [query] [--format bibtex|csl-json|ris] [--out file]  Citations of all works or of a search result
 shelf import-bib <file> [--apply] [--overwrite]  Take over DOIs, venues and cite keys from a BibTeX file (preview unless --apply)
-shelf tag add|rm|list|rename|merge        Manage tags
+shelf tag add|rm|delete|list|rename|merge Manage tags
 shelf readlist add|rm|show                Manage the reading list (F-RLS-3)
 shelf link <work> <other> [--note ...]    Link two works by hand; shelf unlink / shelf links (F-LNK-2)
 shelf dupes [--interactive]               Find and clean up duplicates
@@ -467,7 +470,7 @@ The web interface is a Phoenix LiveView app in `web/` (ADR 0023). It reads the l
 | F-APP-7 | The page of a book: details, status, rating, reading list, tags with suggestions, editing, and the tabs Description, Contents, Files, Similar books, Links, Highlights and notes, Manage. The open tab is in the address (`?tab=`). | M |
 | F-APP-8 | Manage on the page of a book: links to other works, merging another work in, delete, export (Markdown, citations). | M |
 | F-APP-9 | Files on the page of a book: add or replace a file (an upload goes through a temp file), move to another work or into a work of its own, delete, convert a PDF to EPUB, load details from the internet with a preview. | M |
-| F-APP-10 | Reading list and Tags: the oldest first, mark as read, remove; the tag tree with rename and merge. | S |
+| F-APP-10 | Reading list and Tags: the oldest first, mark as read, remove; the tag tree with rename, merge and delete. | S |
 | F-APP-11 | Select books in the library and change them together with a preview (F-BLK-3); saved searches (F-SRC-8) in the filter panel. | S |
 | F-APP-12 | New work from a file, with title, author, year and kind; add a paper by DOI or arXiv ID (F-PAP-8). | S |
 | F-APP-13 | Review (merge into a book only after a second click) and Duplicates (identical files, different files of one book, probable pairs; keep, trash, split and merge only after a second click). | S |
@@ -481,6 +484,7 @@ The web interface is a Phoenix LiveView app in `web/` (ADR 0023). It reads the l
 | F-APP-20 | Keyboard control: `/` focuses the search, `j`/`k` moves through the books and results, `Enter` opens, `Escape` leaves. | S |
 | F-APP-21 | The facets series and type, the year in the grid and the order of the facet values (F-SRC-6 and the filter `series:`) behave as before the app; they are part of the library view. | S |
 | F-APP-22 | One container image holds shelf and the app; the library and the configuration are volumes (`docs/howto-docker.md`). | M |
+| F-APP-23 | The tags are a folder tree in the sidebar of the library, in place of a flat facet: folders open and close, each has the number of works in and below it, a click shows one folder, "Untagged" the works without a tag. A folder is renamed (onto an existing name: merged after a second click) or deleted after a second click. | S |
 
 ### 8.2 Views
 
@@ -488,10 +492,10 @@ The views of the table below are the pages of the app (F-APP-5 to F-APP-17). Unt
 
 | View | Content | Prio |
 |---|---|---|
-| **Library** | Grid (covers, with title, author and year; F-APP-21) or list; faceted filters for tags, author, publisher, language, year, format, reading status, series, type (F-APP-21); sorting; paging with page numbers and a page size (F-APP-5) | M |
+| **Library** | Grid (covers, with title, author and year; F-APP-21) or list; the tag tree (F-APP-23), faceted filters for author, publisher, language, year, format, reading status, series, type (F-APP-21); sorting; paging with page numbers and a page size (F-APP-5) | M |
 | **Search** | One search field with a Full text / Semantic / Hybrid toggle and an Everything / Titles only scope toggle; hits with snippet and jump into the reader at the location | M |
 | **Work details** | Metadata (editable), formats, tags, similar books, merge another work into this one (F-GRP-4), add a file or a new version (F-GRP-7), move a file to another work (F-GRP-8), delete a file or the work (F-DUP-7), load details from the internet with preview and "Take over" (F-IMP-6), "Read" and "Download" buttons | M |
-| **Tags** | Tag tree, rename/merge via UI | S |
+| **Tags** | Tag tree, rename, merge and delete via UI | S |
 | **Duplicates** | Side-by-side comparison of candidates with actions "keep", "move to trash", "not a duplicate"; for probable pairs also "merge the other into this one" (F-GRP-4); for different files of one book also "split into own work" (F-GRP-4) | M |
 | **Review** | Confirm or correct uncertain assignments | S |
 | **Organize** | Diff preview of the organization pattern, execute, undo | S |

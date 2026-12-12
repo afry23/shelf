@@ -6,6 +6,7 @@ defmodule ShelfWeb.ReadingListTagsFeatureTest do
   import ShelfWeb.ShelfFixtures
   import_steps(ShelfWeb.HttpSteps)
   import_steps(ShelfWeb.LiveSteps)
+  import_steps(ShelfWeb.TagSteps)
 
   @endpoint ShelfWebWeb.Endpoint
 
@@ -42,36 +43,6 @@ defmodule ShelfWeb.ReadingListTagsFeatureTest do
           node.(other, 4, [])
         ]
       }
-    })
-
-    :ok
-  end
-
-  defgiven ~r/^shelf renames "(?<from>[^"]+)" to "(?<to>[^"]+)" on (?<n>\d+) works$/,
-           %{from: from, to: to, n: n},
-           _state do
-    put_fixture("tags.rename", %{
-      "cases" => [
-        %{
-          "when" => %{"from" => from, "to" => to},
-          "result" => %{"from" => from, "to" => to, "changed" => String.to_integer(n)}
-        }
-      ]
-    })
-
-    :ok
-  end
-
-  defgiven ~r/^shelf merges "(?<from>[^"]+)" into "(?<into>[^"]+)" on (?<n>\d+) works$/,
-           %{from: from, into: into, n: n},
-           _state do
-    put_fixture("tags.merge", %{
-      "cases" => [
-        %{
-          "when" => %{"from" => from, "into" => into},
-          "result" => %{"from" => from, "to" => into, "changed" => String.to_integer(n)}
-        }
-      ]
     })
 
     :ok

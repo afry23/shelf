@@ -407,7 +407,7 @@ public sealed partial class LibraryService(string root, ShelfSettings settings, 
         using var connection = IndexDatabase.OpenRead(IndexDatabase.PathFor(root));
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT t.path, wt.work_id FROM tags t JOIN work_tags wt ON wt.tag_id = t.id ORDER BY t.path";
-        var direct = new SortedDictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        var direct = new SortedDictionary<string, HashSet<string>>(TagNames.Comparer);
         using (var reader = command.ExecuteReader())
         {
             while (reader.Read())
@@ -421,7 +421,10 @@ public sealed partial class LibraryService(string root, ShelfSettings settings, 
             }
         }
 
-        return new TagTree(direct.Count, [.. Build(direct, string.Empty)]);
+        using var untagged = connection.CreateCommand();
+        untagged.CommandText = "SELECT COUNT(*) FROM works w WHERE w.id NOT IN (SELECT work_id FROM work_tags)";
+        var without = (int)(long)untagged.ExecuteScalar()!;
+        return new TagTree(direct.Count, without, [.. Build(direct, string.Empty)]);
     }
 
     /// <summary>Renames a tag and the tags below it on every work (F-TAG-4); the new name must be unused. One undoable step.</summary>
@@ -431,6 +434,33 @@ public sealed partial class LibraryService(string root, ShelfSettings settings, 
     /// <summary>Puts a tag and the tags below it into another tag, which may exist (F-TAG-4). One undoable step.</summary>
     /// <exception cref="LibraryException">Invalid: a bad name. NotFound: no work has the tag.</exception>
     public TagMoveResult MergeTag(string from, string into) => MoveTag(from, into, merge: true);
+
+    /// <summary>Deletes a tag and the tags below it on every work (F-TAG-7); the works stay. One undoable step.</summary>
+    /// <exception cref="LibraryException">Invalid: a bad name. NotFound: no work has the tag.</exception>
+    public TagDeleteResult DeleteTag(string tag)
+    {
+        if (!TagNames.TryNormalize(tag, out var name, out var problem))
+        {
+            throw new LibraryException($"tag: {problem}");
+        }
+
+        lock (_writeGate)
+        {
+            try
+            {
+                if (!LibraryTags.List(root).Any(t => TagNames.IsSameOrBelow(t.Tag, name)))
+                {
+                    throw new LibraryException($"no work has the tag '{name}'", LibraryErrorKind.NotFound);
+                }
+
+                return new TagDeleteResult(name, LibraryTags.Delete(root, name).Changed);
+            }
+            catch (Exception e) when (e is LibraryEditException or SidecarException or JournalException or IndexException)
+            {
+                throw new LibraryException(e.Message);
+            }
+        }
+    }
 
     private TagMoveResult MoveTag(string from, string to, bool merge)
     {
@@ -464,7 +494,7 @@ public sealed partial class LibraryService(string root, ShelfSettings settings, 
                     throw new LibraryException($"no work has the tag '{source}'", LibraryErrorKind.NotFound);
                 }
 
-                if (!merge && existing.Any(t => TagNames.IsSameOrBelow(t, target)))
+                if (!merge && !TagNames.Comparer.Equals(source, target) && existing.Any(t => TagNames.IsSameOrBelow(t, target)))
                 {
                     throw new LibraryException($"the tag '{target}' already exists; merge into it instead", LibraryErrorKind.Conflict);
                 }
@@ -681,7 +711,7 @@ public sealed partial class LibraryService(string root, ShelfSettings settings, 
     public TagSetResult SetTags(string id, string[] tags)
     {
         ArgumentNullException.ThrowIfNull(tags);
-        var names = new SortedSet<string>(StringComparer.Ordinal);
+        var given = new List<string>();
         foreach (var tag in tags)
         {
             if (!TagNames.TryNormalize(tag, out var name, out var error))
@@ -689,7 +719,7 @@ public sealed partial class LibraryService(string root, ShelfSettings settings, 
                 throw new LibraryException($"tag '{tag}': {error}");
             }
 
-            names.Add(name);
+            given.Add(name);
         }
 
         var work = Find(id);
@@ -697,6 +727,8 @@ public sealed partial class LibraryService(string root, ShelfSettings settings, 
         {
             try
             {
+                var spellings = LibraryTags.Spellings(root);
+                var names = new SortedSet<string>(given.Select(spellings.Apply), StringComparer.Ordinal);
                 var before = LibraryEditor.Read(root, work).Tags;
                 var added = names.Count(n => !before.Contains(n));
                 var removed = before.Count(t => !names.Contains(t));
@@ -910,7 +942,9 @@ public sealed partial class LibraryService(string root, ShelfSettings settings, 
         if (additions.Count + removals.Count > 0)
         {
             fields.Add("tags");
-            edits.Add(s => s with { Tags = [.. s.Tags.Concat(additions).Where(t => !removals.Contains(t)).Distinct(StringComparer.Ordinal)] });
+            var spellings = LibraryTags.Spellings(root);
+            additions = [.. additions.Select(spellings.Apply)];
+            edits.Add(s => s with { Tags = [.. s.Tags.Concat(additions).Where(t => !removals.Contains(t, TagNames.Comparer)).Distinct(TagNames.Comparer)] });
         }
 
         if (edits.Count == 0)
@@ -1963,10 +1997,10 @@ public sealed partial class LibraryService(string root, ShelfSettings settings, 
     private static List<TagNode> Build(SortedDictionary<string, HashSet<string>> direct, string prefix)
     {
         var names = direct.Keys
-            .Where(k => prefix.Length == 0 || k.StartsWith(prefix + "/", StringComparison.Ordinal))
+            .Where(k => prefix.Length == 0 || k.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase))
             .Select(k => (prefix.Length == 0 ? k : k[(prefix.Length + 1)..]).Split('/')[0])
-            .Distinct(StringComparer.Ordinal)
-            .Order(StringComparer.Ordinal);
+            .Distinct(TagNames.Comparer)
+            .Order(TagNames.Comparer);
         var nodes = new List<TagNode>();
         foreach (var name in names)
         {
@@ -1974,7 +2008,7 @@ public sealed partial class LibraryService(string root, ShelfSettings settings, 
             var below = new HashSet<string>(StringComparer.Ordinal);
             foreach (var (tag, works) in direct)
             {
-                if (tag == path || tag.StartsWith(path + "/", StringComparison.Ordinal))
+                if (TagNames.IsSameOrBelow(tag, path))
                 {
                     below.UnionWith(works);
                 }

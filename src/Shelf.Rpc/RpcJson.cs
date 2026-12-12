@@ -48,6 +48,7 @@ public sealed record StatusResponse(int Protocol, string Version, int Works, int
 [JsonSerializable(typeof(ReviewList))]
 [JsonSerializable(typeof(ReviewOutcome))]
 [JsonSerializable(typeof(TagMoveResult))]
+[JsonSerializable(typeof(TagDeleteResult))]
 [JsonSerializable(typeof(ReadingPosition))]
 [JsonSerializable(typeof(AnnotationView))]
 [JsonSerializable(typeof(AnnotationView[]))]

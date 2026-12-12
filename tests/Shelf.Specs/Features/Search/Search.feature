@@ -157,7 +157,7 @@ Feature: Searching the library
     Examples:
       | query                  | results                                                       |
       | cloud -azure           | Kubernetes Patterns; Cloud Native                             |
-      | tag:cloud -tag:azure   | Kubernetes Patterns; Cloud Native                             |
+      | tag:cloud -tag:cloud/azure | Kubernetes Patterns; Cloud Native                             |
       | -tag:cloud lang:en     |                                                               |
       | lang:en -publisher:reilly | Event Sourcing in Practice                                 |
       | kubernetes -sidecar    | Event Sourcing in Practice                                    |

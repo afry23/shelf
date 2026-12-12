@@ -38,7 +38,11 @@ const Hooks = {
           return null
         }
       }
-      this.pushEvent("prefs", {view: read("shelf.view"), limit: read("shelf.pageSize")})
+      this.pushEvent("prefs", {
+        view: read("shelf.view"),
+        limit: read("shelf.pageSize"),
+        openTags: read("shelf.openTags"),
+      })
       this.handleEvent("store", ({key, value}) => {
         try {
           localStorage.setItem(key, value)

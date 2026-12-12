@@ -59,6 +59,7 @@ internal static class EditCommand
 
             var changed = new List<string>();
             var edits = new List<Func<WorkSidecar, WorkSidecar>>();
+            TagSpellings? spellings = null; // of the library, which is opened only after the options are checked
             string? problem = null;
             void Fail(string option, string message) => problem ??= $"{option}: {message}";
 
@@ -126,8 +127,9 @@ internal static class EditCommand
                 changed.Add("tags");
                 edits.Add(s =>
                 {
-                    IEnumerable<string> result = replacement ?? s.Tags;
-                    return s with { Tags = [.. result.Concat(additions).Where(t => !removals.Contains(t)).Distinct(StringComparer.Ordinal)] };
+                    IEnumerable<string> result = replacement?.Select(t => spellings?.Apply(t) ?? t) ?? s.Tags;
+                    var given = result.Concat(additions.Select(t => spellings?.Apply(t) ?? t));
+                    return s with { Tags = [.. given.Where(t => !removals.Contains(t, TagNames.Comparer)).Distinct(TagNames.Comparer)] };
                 });
             }
 
@@ -196,6 +198,7 @@ internal static class EditCommand
             }
 
             var context = LibraryContext.Open(parseResult.GetValue(library), environment, stderr);
+            spellings = changed.Contains("tags") ? LibraryTags.Spellings(context.Root) : null;
             if (searches.Length + workIds.Length > 0)
             {
                 return Bulk(context, searches, workIds, changed, edits, parseResult.GetValue(apply), parseResult.GetValue(json), stdout, stderr);

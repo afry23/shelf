@@ -124,11 +124,11 @@ public static class SemanticSearch
         }
 
         var own = TagsOf(connection, [workId])[workId];
-        var votes = new Dictionary<string, (int Works, double Score)>(StringComparer.Ordinal);
+        var votes = new Dictionary<string, (int Works, double Score)>(Shelf.Core.Model.TagNames.Comparer);
         var tags = TagsOf(connection, similar.Select(h => h.Work.Id.ToString()).ToList());
         foreach (var hit in similar)
         {
-            foreach (var tag in tags[hit.Work.Id.ToString()].Except(own, StringComparer.Ordinal))
+            foreach (var tag in tags[hit.Work.Id.ToString()].Except(own, Shelf.Core.Model.TagNames.Comparer))
             {
                 var (works, score) = votes.GetValueOrDefault(tag);
                 votes[tag] = (works + 1, score + Math.Max(hit.Score, 0));
