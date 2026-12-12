@@ -99,6 +99,7 @@ The calls go into `LibraryService`, so a rule of the CLI is a rule of rpc. Resul
 | `trash.restore` | `id` (of a run) | what was reverted, like `undo`; `NotFound` if the run is not in the trash or cannot be restored |
 | `search` | `q`, `mode` (`fulltext`, `semantic`, `hybrid`), `level`, `scope`, `limit` | `total`, `results` |
 | `stats`, `doctor` | | the counts, the integrity report |
+| `stats.overview` | `q` (filters only, as `works.browse`) | the works of the selection counted: `total`, `files`, `bytes`; `formats`, `years`, `authors`, `publishers`, `languages`, `statuses`, `types`, `tags` as `{value, count}`, none cut off; `without` `{tags, year, author, language, publisher}` (F-STA-4) |
 
 ### Files and uploads
 

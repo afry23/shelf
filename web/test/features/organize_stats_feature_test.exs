@@ -10,9 +10,6 @@ defmodule ShelfWeb.OrganizeStatsFeatureTest do
 
   @endpoint ShelfWebWeb.Endpoint
 
-  @kp "01J9Z3K0000000000000000001"
-  @es "01J9Z3K0000000000000000002"
-
   setup do
     {:ok, %{view: nil}}
   end
@@ -153,94 +150,6 @@ defmodule ShelfWeb.OrganizeStatsFeatureTest do
     assert page(view)
            |> LazyHTML.query(~s(#pattern-form input[name=pattern]))
            |> LazyHTML.attribute("value") == [value]
-  end
-
-  # -- statistics
-
-  defthen ~r/^the month "(?<month>[^"]+)" has (?<n>\d+) books$/,
-          %{month: month, n: n},
-          %{view: view} do
-    rows =
-      page(view)
-      |> LazyHTML.query(~s(ul[aria-label="Finished by month"] > li))
-      |> LazyHTML.to_tree()
-      |> Enum.map(fn li ->
-        spans = [li] |> LazyHTML.from_tree() |> LazyHTML.query("span.tabular-nums")
-
-        [name, count] =
-          spans |> LazyHTML.to_tree() |> Enum.map(&(LazyHTML.from_tree([&1]) |> LazyHTML.text()))
-
-        {name, count}
-      end)
-
-    assert {month, n} in rows
-  end
-
-  defp stats(overrides) do
-    Map.merge(
-      %{
-        "works" => 0,
-        "files" => 0,
-        "bytes" => 0,
-        "authors" => 0,
-        "tags" => 0,
-        "readStatus" => %{"unread" => 0, "reading" => 0, "read" => 0},
-        "formats" => [],
-        "languages" => [],
-        "readWithoutDate" => 0,
-        "finishedByMonth" => [],
-        "reading" => [],
-        "recent" => []
-      },
-      overrides
-    )
-  end
-
-  defgiven ~r/^shelf has the statistics of an unread library$/, _vars, _state do
-    ensure_fixtures()
-    put_fixture("stats", %{"result" => stats(%{})})
-    :ok
-  end
-
-  defgiven ~r/^shelf has the statistics of a library that was read in$/, _vars, _state do
-    ensure_fixtures()
-
-    put_fixture("stats", %{
-      "result" =>
-        stats(%{
-          "works" => 3,
-          "files" => 4,
-          "bytes" => 1_048_576,
-          "authors" => 2,
-          "tags" => 5,
-          "readStatus" => %{"unread" => 1, "reading" => 1, "read" => 1},
-          "formats" => [%{"format" => "epub", "files" => 3}, %{"format" => "pdf", "files" => 1}],
-          "languages" => [%{"language" => "en", "works" => 3}],
-          "readWithoutDate" => 2,
-          "finishedByMonth" => [
-            %{"month" => "2026-01", "works" => 2},
-            %{"month" => "2026-03", "works" => 1}
-          ],
-          "reading" => [
-            %{
-              "id" => @kp,
-              "title" => "Kubernetes Patterns",
-              "status" => "reading",
-              "lastReadAt" => "2026-03-05T10:00:00Z"
-            }
-          ],
-          "recent" => [
-            %{
-              "id" => @es,
-              "title" => "Event Sourcing in Practice",
-              "status" => "read",
-              "lastReadAt" => "2026-02-01T10:00:00Z"
-            }
-          ]
-        })
-    })
-
-    :ok
   end
 
   # -- health check

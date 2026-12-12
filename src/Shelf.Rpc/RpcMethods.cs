@@ -227,6 +227,7 @@ internal sealed class RpcMethods
         // ---- search, stats, doctor ----
         t["search"] = (s, p, _) => To(Search(s, p), json.SearchResponse);
         t["stats"] = (s, _, _) => To(s.Stats(), json.StatsResult);
+        t["stats.overview"] = (s, p, _) => To(s.Overview(p.Text("q")), json.OverviewResult);
         t["doctor"] = (s, _, _) => To(s.Doctor(), json.DoctorReport);
 
         return t;

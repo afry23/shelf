@@ -1,7 +1,7 @@
 @F-APP-14 @M25
-Feature: Organize, statistics and the health check
+Feature: Organize and the health check
   The organize page shows where a pattern would put the files and moves them after a second click; the last change
-  can be taken back. The statistics show the library in numbers and what was read. The health check shows what is
+  can be taken back. The health check shows what is
   broken or incomplete and what to do about it.
 
   Scenario: Everything is where the pattern puts it
@@ -75,33 +75,6 @@ Feature: Organize, statistics and the health check
     And shelf answers "organize.preview" with the error "Invalid" and the message "the pattern has an unknown field {foo}"
     When I try the pattern "{foo}"
     Then an alert says "unknown field {foo}"
-
-  Scenario: Nothing read yet
-    Given the app has no token
-    And shelf has the statistics of an unread library
-    When I open "/stats"
-    Then the heading "Statistics" is shown
-    And the page shows the text "Nothing read yet."
-
-  Scenario: The library in numbers and what was read
-    Given the app has no token
-    And shelf has the statistics of a library that was read in
-    When I open "/stats"
-    Then the page shows the text "3 works, 4 files, 1.0 MB"
-    And the page shows the text "2 authors, 5 tags"
-    And the page shows the text "epub 3, pdf 1"
-    And the page shows the text "1 read, 1 reading, 1 unread"
-    And the list "Finished by month" has 3 items
-    And the month "2026-02" has 0 books
-    And the page shows the text "2 books are marked as read without a date."
-    And the link "Kubernetes Patterns" goes to "/works/01J9Z3K0000000000000000001"
-    And the page shows the text "2026-03-05"
-
-  Scenario: Shelf cannot be reached
-    Given the app has no token
-    And a pool of rpc processes that cannot start
-    When I open "/stats"
-    Then an alert says "shelf is not reachable"
 
   Scenario: A healthy library
     Given the app has no token

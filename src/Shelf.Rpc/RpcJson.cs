@@ -42,6 +42,7 @@ public sealed record StatusResponse(int Protocol, string Version, int Works, int
 [JsonSerializable(typeof(ConvertOutcome))]
 [JsonSerializable(typeof(ReferencesResult))]
 [JsonSerializable(typeof(StatsResult))]
+[JsonSerializable(typeof(OverviewResult))]
 [JsonSerializable(typeof(ReferencesFetchResult))]
 [JsonSerializable(typeof(EnrichPreviewResult))]
 [JsonSerializable(typeof(EnrichApplyResult))]

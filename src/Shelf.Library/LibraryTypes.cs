@@ -91,6 +91,30 @@ public sealed record StatsResult(
     ReadingItem[] Reading,
     ReadingItem[] Recent);
 
+/// <summary>A value of the overview and the number of works that have it.</summary>
+public sealed record ValueCount(string Value, int Count);
+
+/// <summary>The works of the selection that lack a detail.</summary>
+public sealed record MissingCounts(int Tags, int Year, int Author, int Language, int Publisher);
+
+/// <summary>
+/// The works that pass a filter, counted (F-STA-4). Every count is the number of works that the filter of its value finds.
+/// Nothing is cut off. <paramref name="Tags"/> are all folders, each with the works in and below it.
+/// </summary>
+public sealed record OverviewResult(
+    int Total,
+    int Files,
+    long Bytes,
+    ValueCount[] Formats,
+    ValueCount[] Years,
+    ValueCount[] Authors,
+    ValueCount[] Publishers,
+    ValueCount[] Languages,
+    ValueCount[] Statuses,
+    ValueCount[] Types,
+    ValueCount[] Tags,
+    MissingCounts Without);
+
 /// <summary>The work in the library that a reference points to.</summary>
 public sealed record ReferencedWorkView(string Id, string Title);
 

@@ -301,7 +301,7 @@ Run `shelf <command> --help` for all options.
 
 ### Search syntax
 
-Free text, phrases `"..."`, prefixes `kube*`, negation `-tag:x`, and filters (`tag:a/b` is the folder `a/b` and everything below it, without regard to case): `author:`, `title:`, `tag:`, `lang:`, `year:>2015`, `format:pdf`, `publisher:`, `status:unread`, `has:tags`, `series:"Name of the series"`, and for papers `type:paper`, `doi:`, `arxiv:`, `venue:`.
+Free text, phrases `"..."`, prefixes `kube*`, negation `-tag:x`, and filters (`tag:a/b` is the folder `a/b` and everything below it, without regard to case): `author:`, `title:`, `tag:`, `lang:`, `year:>2015`, `format:pdf`, `publisher:`, `status:unread`, `has:tags` (also `has:year`, `has:author`, `has:language`, `has:publisher`), `author-is:` and `publisher-is:` for the whole name, `series:"Name of the series"`, and for papers `type:paper`, `doi:`, `arxiv:`, `venue:`.
 
 ```sh
 shelf search 'author:kleppmann year:>2015 "stream processing"'

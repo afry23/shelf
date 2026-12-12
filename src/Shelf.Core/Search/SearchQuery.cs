@@ -25,6 +25,8 @@ public enum FieldKind
     ReadingList,
     Linked,
     Has,
+    AuthorIs,
+    PublisherIs,
 }
 
 /// <summary>A word, a quoted phrase, or a word with a prefix star. Always compared as whole words after folding case and accents.</summary>
@@ -44,6 +46,8 @@ public abstract record SearchFilter(FieldKind Field, bool Negated)
     protected string Name => Field switch
     {
         FieldKind.Language => "lang",
+        FieldKind.AuthorIs => "author-is",
+        FieldKind.PublisherIs => "publisher-is",
         var other => other.ToString().ToLowerInvariant(),
     };
 }
@@ -57,7 +61,7 @@ public sealed record TextFilter(FieldKind Field, SearchTerm Term, bool Negated) 
 /// <summary><c>lang:</c>, <c>format:</c> and <c>status:</c>: the exact value, lower case.</summary>
 public sealed record ValueFilter(FieldKind Field, string Value, bool Negated) : SearchFilter(Field, Negated)
 {
-    public override string Describe() => (Negated ? "-" : string.Empty) + Name + ":" + Value;
+    public override string Describe() => (Negated ? "-" : string.Empty) + Name + ":" + (Value.Contains(' ', StringComparison.Ordinal) ? $"\"{Value}\"" : Value);
 }
 
 /// <summary><c>year:</c>: an inclusive range; one side may be open. <c>&gt;2015</c> is stored as a minimum of 2016.</summary>
