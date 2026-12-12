@@ -164,6 +164,19 @@ public static class LibraryBrowse
             return [];
         }
 
+        return Entries(connection, ids);
+    }
+
+    /// <summary>The works with these IDs, in the order of the IDs; an ID that is no work of the index is left out.</summary>
+    public static List<WorkListEntry> Entries(SqliteConnection connection, List<string> ids)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(ids);
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
         var rows = new Dictionary<string, (string Title, string? Subtitle, List<string> Authors, int? Year, string? Language, string Status, bool HasCover, string? ReadingListAt)>(StringComparer.Ordinal);
         using (var command = connection.CreateCommand())
         {
@@ -185,7 +198,7 @@ public static class LibraryBrowse
 
         var tags = Grouped(connection, ids, "SELECT wt.work_id, t.path FROM work_tags wt JOIN tags t ON t.id = wt.tag_id WHERE wt.work_id IN ({0}) ORDER BY t.path");
         var formats = Grouped(connection, ids, "SELECT DISTINCT work_id, format FROM files WHERE role = 'book' AND work_id IN ({0}) ORDER BY format");
-        return [.. ids.Select(id =>
+        return [.. ids.Where(rows.ContainsKey).Select(id =>
         {
             var r = rows[id];
             return new WorkListEntry(Ulid.Parse(id), r.Title, r.Subtitle, r.Authors, r.Year, r.Language, formats.GetValueOrDefault(id) ?? [], tags.GetValueOrDefault(id) ?? [], r.Status, r.HasCover, r.ReadingListAt);

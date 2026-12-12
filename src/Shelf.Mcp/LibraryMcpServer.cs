@@ -98,7 +98,8 @@ public static class LibraryMcpServer
         collection.Add(McpServerTool.Create((Func<int?, string?, ResurfaceResult>)tools.ResurfaceHighlights, Read("resurface_highlights", json)));
         collection.Add(McpServerTool.Create((Func<string?, string, string?, CitationsExport>)tools.ExportCitations, Read("export_citations", json)));
         collection.Add(McpServerTool.Create((Func<StatsResult>)tools.GetStats, Read("get_stats", json)));
-        collection.Add(McpServerTool.Create((Func<ReadingListResult>)tools.GetReadingList, Read("get_reading_list", json)));
+        collection.Add(McpServerTool.Create((Func<string?, ReadingListResult>)tools.GetReadingList, Read("get_reading_list", json)));
+        collection.Add(McpServerTool.Create((Func<TopicListsResult>)tools.GetReadingLists, Read("get_reading_lists", json)));
         collection.Add(McpServerTool.Create((Func<string, LinksResult>)tools.GetLinks, Read("get_links", json)));
         collection.Add(McpServerTool.Create((Func<string, ReferencesResult>)tools.GetReferences, Read("get_references", json)));
         collection.Add(McpServerTool.Create((Func<string, string, string?, string?, PassageCitation>)tools.CitePassage, Read("cite_passage", json)));
@@ -116,8 +117,10 @@ public static class LibraryMcpServer
             collection.Add(McpServerTool.Create((Func<string, string, string?, string?, AnnotationView>)tools.AddBookmark, Write("add_bookmark", json)));
             collection.Add(McpServerTool.Create((Func<string, string[], TagChange>)tools.AddTags, Write("add_tags", json)));
             collection.Add(McpServerTool.Create((Func<string, string[], TagChange>)tools.RemoveTags, Write("remove_tags", json)));
-            collection.Add(McpServerTool.Create((Func<string, ReadingListChange>)tools.AddToReadingList, Write("add_to_reading_list", json)));
-            collection.Add(McpServerTool.Create((Func<string, ReadingListChange>)tools.RemoveFromReadingList, Write("remove_from_reading_list", json)));
+            collection.Add(McpServerTool.Create((Func<string, string?, ReadingListChange>)tools.AddToReadingList, Write("add_to_reading_list", json)));
+            collection.Add(McpServerTool.Create((Func<string, TopicListSummary>)tools.CreateReadingList, Write("create_reading_list", json)));
+            collection.Add(McpServerTool.Create((Func<string, string, int, ReadingListResult>)tools.ReorderReadingList, Write("reorder_reading_list", json)));
+            collection.Add(McpServerTool.Create((Func<string, string?, ReadingListChange>)tools.RemoveFromReadingList, Write("remove_from_reading_list", json)));
             collection.Add(McpServerTool.Create((Func<string, string, string?, string?, LinkOutcome>)tools.LinkWorks, Write("link_works", json)));
             collection.Add(McpServerTool.Create((Func<string, string, LinkOutcome>)tools.UnlinkWorks, Write("unlink_works", json)));
         }

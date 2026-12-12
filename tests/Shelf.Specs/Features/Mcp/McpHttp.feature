@@ -45,6 +45,8 @@ Feature: The MCP server over Streamable HTTP
       | add_note             |
       | add_tags             |
       | add_to_reading_list  |
+      | create_reading_list  |
+      | reorder_reading_list |
       | cite_passage         |
       | export_citations     |
       | find_duplicates      |
@@ -54,6 +56,7 @@ Feature: The MCP server over Streamable HTTP
       | get_book             |
       | get_links            |
       | get_reading_list     |
+      | get_reading_lists    |
       | get_references       |
       | get_stats            |
       | link_works           |
@@ -69,7 +72,7 @@ Feature: The MCP server over Streamable HTTP
       | similar_books        |
       | suggest_tags         |
       | unlink_works         |
-    And every tool except "add_bookmark", "add_note", "add_tags", "remove_tags", "add_to_reading_list", "remove_from_reading_list", "link_works" and "unlink_works" is marked read-only
+    And every tool except "add_bookmark", "add_note", "add_tags", "remove_tags", "add_to_reading_list", "remove_from_reading_list", "link_works", "unlink_works", "create_reading_list" and "reorder_reading_list" is marked read-only
     And no tool is marked destructive
     And the server offers the resource templates:
       | uri                   |
@@ -113,6 +116,7 @@ Feature: The MCP server over Streamable HTTP
       | get_book             |
       | get_links            |
       | get_reading_list     |
+      | get_reading_lists    |
       | get_references       |
       | get_stats            |
       | list_saved_searches  |

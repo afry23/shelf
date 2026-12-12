@@ -12,6 +12,7 @@
 #   big         n: answer {"text": <n characters>}
 #   cases       [{"when": {param: value}, "result": ...}]: the first case whose params all match answers
 #   works       (key "works": {id: work}) works.get, works.patch, works.setTags, readingList.add/remove over these
+#   lists       (key "lists": [{id, name, works}]) lists.* over these and the works (kept in memory)
 #   annotations [annotation, ...] annotations.list/add/update/delete over these (kept in memory)
 #   dataset     [work, ...]: works.browse over these works (q filters, sort, order, offset, limit, facets)
 # `status` has a default (protocol 1).
@@ -118,6 +119,129 @@ defmodule Notes do
     Process.put(:annotations, Enum.reject(list, &(&1["id"] == aid and &1["file"] == file)))
     %{"id" => id, "result" => %{}}
   end
+end
+
+defmodule Lists do
+  def handles?("lists." <> _ = method, fixtures),
+    do:
+      not Map.has_key?(fixtures, method) and
+        (is_map(fixtures["works"]) or is_list(fixtures["lists"]))
+
+  def handles?(_, _), do: false
+
+  defp store(fixtures), do: Process.get(:lists) || fixtures["lists"] || []
+
+  defp works(fixtures) do
+    Process.get(:works) || fixtures["works"] ||
+      Map.new(get_in(fixtures, ["works.browse", "dataset"]) || [], &{&1["id"], &1})
+  end
+
+  def of(work, fixtures) do
+    for list <- store(fixtures), work in list["works"], do: Map.take(list, ~w(id name))
+  end
+
+  def call(id, "lists.list", _, fixtures) do
+    lists = Enum.map(store(fixtures), &summary(&1, fixtures))
+    ok(id, %{"total" => length(lists), "lists" => lists})
+  end
+
+  def call(id, "lists.create", %{"name" => name}, fixtures) do
+    lists = store(fixtures)
+
+    if taken?(lists, name, nil) do
+      conflict(id, name)
+    else
+      list = %{"id" => "L#{length(lists) + 1}", "name" => name, "works" => []}
+      Process.put(:lists, lists ++ [list])
+      ok(id, summary(list, fixtures))
+    end
+  end
+
+  def call(id, method, %{"list" => reference} = params, fixtures) do
+    lists = store(fixtures)
+    wanted = String.downcase(reference)
+
+    case Enum.find(lists, &(&1["id"] == reference or String.downcase(&1["name"]) == wanted)) do
+      nil ->
+        %{
+          "id" => id,
+          "error" => %{"kind" => "NotFound", "message" => "no reading list '#{reference}'"}
+        }
+
+      list ->
+        run(id, method, list, params, lists, fixtures)
+    end
+  end
+
+  defp run(id, "lists.get", list, _, _, fixtures), do: ok(id, detail(list, fixtures))
+
+  defp run(id, "lists.rename", list, %{"name" => name}, lists, fixtures) do
+    if taken?(lists, name, list["id"]),
+      do: conflict(id, name),
+      else: ok(id, summary(save(lists, %{list | "name" => name}), fixtures))
+  end
+
+  defp run(id, "lists.delete", list, _, lists, fixtures) do
+    Process.put(:lists, Enum.reject(lists, &(&1["id"] == list["id"])))
+    ok(id, summary(list, fixtures))
+  end
+
+  defp run(id, "lists.add", list, %{"ids" => ids}, lists, fixtures),
+    do: changed(id, list, ids -- list["works"], &(&1 ++ &2), lists, fixtures)
+
+  defp run(id, "lists.remove", list, %{"ids" => ids}, lists, fixtures) do
+    found = Enum.filter(ids, &(&1 in list["works"]))
+    changed(id, list, found, &(&1 -- &2), lists, fixtures)
+  end
+
+  defp run(id, "lists.move", list, %{"id" => work, "position" => position}, lists, fixtures) do
+    order = List.insert_at(List.delete(list["works"], work), position - 1, work)
+    ok(id, detail(save(lists, %{list | "works" => order}), fixtures))
+  end
+
+  defp changed(id, list, ids, change, lists, fixtures) do
+    new = save(lists, %{list | "works" => change.(list["works"], ids)})
+    ok(id, Map.put(summary(new, fixtures), "changed", length(ids)))
+  end
+
+  defp save(lists, list) do
+    Process.put(:lists, Enum.map(lists, &if(&1["id"] == list["id"], do: list, else: &1)))
+    list
+  end
+
+  defp taken?(lists, name, except),
+    do:
+      Enum.any?(
+        lists,
+        &(&1["id"] != except and String.downcase(&1["name"]) == String.downcase(name))
+      )
+
+  defp shown(list, fixtures) do
+    works = works(fixtures)
+    for id <- list["works"], work = works[id], do: work
+  end
+
+  defp summary(list, fixtures) do
+    shown = shown(list, fixtures)
+
+    %{
+      "id" => list["id"],
+      "name" => list["name"],
+      "total" => length(shown),
+      "read" => Enum.count(shown, &(&1["readStatus"] == "read"))
+    }
+  end
+
+  defp detail(list, fixtures),
+    do: Map.put(summary(list, fixtures), "works", shown(list, fixtures))
+
+  defp conflict(id, name),
+    do: %{
+      "id" => id,
+      "error" => %{"kind" => "Conflict", "message" => "there is a reading list '#{name}' already"}
+    }
+
+  defp ok(id, result), do: %{"id" => id, "result" => result}
 end
 
 defmodule Works do
@@ -768,12 +892,23 @@ defmodule Fake do
     end
   end
 
+  defp with_lists("works.get", %{"result" => work} = reply, fixtures),
+    do: %{reply | "result" => Map.put(work, "lists", Lists.of(work["id"], fixtures))}
+
+  defp with_lists(_, reply, _), do: reply
+
   defp handle_works(id, method, params, fixtures) do
-    if Works.handles?(method, fixtures) do
-      IO.puts(encode(Works.call(id, method, params, fixtures)))
-      loop()
-    else
-      respond(id, method, params, fixtures)
+    cond do
+      Lists.handles?(method, fixtures) ->
+        IO.puts(encode(Lists.call(id, method, params, fixtures)))
+        loop()
+
+      Works.handles?(method, fixtures) ->
+        IO.puts(encode(with_lists(method, Works.call(id, method, params, fixtures), fixtures)))
+        loop()
+
+      true ->
+        respond(id, method, params, fixtures)
     end
   end
 

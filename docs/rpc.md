@@ -74,6 +74,11 @@ The calls go into `LibraryService`, so a rule of the CLI is a rule of rpc. Resul
 | `works.convert` | `id`, `file`, `replace` | the outcome |
 | `works.export`, `works.citation` | `id`, `format` | `fileName`, `content` (and `format`, `works`, `skipped` for a citation) |
 | `readingList.list`, `readingList.add`, `readingList.remove` | `id` | the list, or the work |
+| `lists.list` | | `total`, `lists` (`id`, `name`, `total`, `read`) |
+| `lists.get` | `list` (ID or name) | the list with its `works` in order |
+| `lists.create`, `lists.rename`, `lists.delete` | `name`; `list`, `name`; `list` | the list with its progress |
+| `lists.add`, `lists.remove` | `list`, `ids` | the list with its progress and `changed` |
+| `lists.move` | `list`, `id`, `position` (from 1) | the list with its `works` |
 | `files.resolve` | `id` (a file ID) | `path`, `name`, `format`, `contentType`, `size`, `lastWriteUtc` |
 | `files.resolveAsset` | `id`, `name` | the same, for an image of an article |
 | `files.cover` | `id` (a work ID) | the same, for the cover |

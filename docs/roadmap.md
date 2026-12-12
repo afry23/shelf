@@ -547,6 +547,18 @@ Order: 1 → 2 → 3 → 4 → 5 → 6. Slice 7 can start after 3 and run in par
 
 **Behaviour change:** `tag:go` no longer finds `programming/go`.
 
+### M27 – Topic Reading Lists
+
+**Goal:** Several reading lists for topics, each in the order a person means to read it, managed in the web app, the CLI and MCP.
+
+**Status:** implemented.
+
+| Area | Content | PRD |
+|---|---|---|
+| Lists | `.shelf/lists.json`, order, progress, merge ([ADR 0024](adr/0024-topic-reading-lists.md)) | F-LST-1 to F-LST-5 |
+| Interfaces | `shelf readlist … --list`, rpc `lists.*`, MCP tools | F-LST-6 to F-LST-8 |
+| Web | overview of the lists, page of a list, lists on the page of a work and in the selection of the library | F-APP-24 |
+
 ## 4. Backlog After 1.0
 
 Could items and deferred decisions:

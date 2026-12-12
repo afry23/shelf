@@ -141,6 +141,17 @@ internal sealed class RpcMethods
         t["readingList.add"] = (s, p, _) => To(Detail(s, s.GetBook(s.AddToReadingList(p.WorkId()).Id)), json.WorkDetail);
         t["readingList.remove"] = (s, p, _) => To(Detail(s, s.GetBook(s.RemoveFromReadingList(p.WorkId()).Id)), json.WorkDetail);
 
+        // ---- topic lists ----
+        t["lists.list"] = (s, _, _) => To(s.ListTopicLists(), json.TopicListsResult);
+        t["lists.get"] = (s, p, _) => To(TopicList(s.GetTopicList(p.RequiredText("list"))), json.TopicListResponse);
+        t["lists.create"] = (s, p, _) => To(s.CreateTopicList(p.RequiredText("name")), json.TopicListSummary);
+        t["lists.rename"] = (s, p, _) => To(s.RenameTopicList(p.RequiredText("list"), p.RequiredText("name")), json.TopicListSummary);
+        t["lists.delete"] = (s, p, _) => To(s.DeleteTopicList(p.RequiredText("list")), json.TopicListSummary);
+        t["lists.add"] = (s, p, _) => To(s.AddToTopicList(p.RequiredText("list"), WorkIds(p)), json.TopicListChange);
+        t["lists.remove"] = (s, p, _) => To(s.RemoveFromTopicList(p.RequiredText("list"), WorkIds(p)), json.TopicListChange);
+        t["lists.move"] = (s, p, _) =>
+            To(TopicList(s.MoveInTopicList(p.RequiredText("list"), p.WorkId(), p.Whole("position") ?? throw new LibraryException("position is required: a whole number from 1"))), json.TopicListResponse);
+
         // ---- files: the app reads them itself, at the paths named here ----
         t["files.resolve"] = (s, p, _) => Location(s.ResolveFile(p.RequiredText("id")), FileType);
         t["files.resolveAsset"] = (s, p, _) => Location(s.ResolveAsset(p.RequiredText("id"), p.RequiredText("name")), ImageType);
@@ -269,6 +280,12 @@ internal sealed class RpcMethods
     private static WorkItem Item(WorkListEntry w) =>
         new(w.Id.ToString(), w.Title, w.Subtitle, [.. w.Authors], w.Year, w.Language, [.. w.Formats], [.. w.Tags], w.ReadStatus, w.HasCover, w.ReadingListAt);
 
+    private static string[] WorkIds(RpcParams p) =>
+        p.TextArray("ids") is { Length: > 0 } ids ? ids : throw new LibraryException("ids is required: a list of IDs of works");
+
+    private static TopicListResponse TopicList(TopicListWorks l) =>
+        new(l.List.Id.ToString(), l.List.Name, l.List.Total, l.List.Read, [.. l.Works.Select(Item)]);
+
     private static Facets Facets(BrowseFacets f) =>
         new(Values(f.Tags), Values(f.Authors), Values(f.Publishers), Values(f.Languages), Values(f.Years), Values(f.Formats), Values(f.Statuses), Values(f.Series), Values(f.Types));
 
@@ -293,6 +310,7 @@ internal sealed class RpcMethods
             b.Tags,
             b.ReadStatus,
             b.ReadingListAt,
+            service.TopicListsOf(b.Id),
             service.HasCover(b.Id),
             [.. b.Files.Select(f => new WorkFile(FileIds.Make(b.Id, f.Name), f.Name, f.Format, f.SizeBytes, f.Pages, f.Progress, f.Role))],
             service.PreferredFile(b.Files) is { } preferred ? FileIds.Make(b.Id, preferred) : null,

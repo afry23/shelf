@@ -298,6 +298,21 @@ The reading list holds the works (books, papers and articles) a person wants to 
 | F-RLS-6 | MCP: the read-only tool `get_reading_list` and the write tools `add_to_reading_list` and `remove_from_reading_list`. With `mcp.read_only` the write tools are not offered. | M |
 | F-RLS-7 | Web interface: the view "Reading list" (menu entry, `/reading-list`) lists the works oldest first with a button to take a work off and one to mark it as read (the work then leaves the list). The work page has a button to put the work on the list or take it off. | M |
 
+#### Topic lists
+
+Besides the reading list, a person keeps any number of lists for topics, such as "Go programming" or "Architecture". A topic list is a path through a subject: the works have an order, a work that is read stays on the list and counts as done. The lists are kept in `.shelf/lists.json` (schema 1, source of truth like `searches.json`, atomic writes); `book.json` and the index schema do not change. Changes to a list are not part of `shelf undo`.
+
+| ID | Requirement | Prio |
+|---|---|---|
+| F-LST-1 | A topic list is created, renamed and deleted. Its name is one line of 1 to 60 characters, unique without regard to case; "Reading list" is reserved. It keeps its ID when it is renamed. Deleting a list leaves the works. | M |
+| F-LST-2 | Works of any kind, read or not, are put on a list and taken off; a work can be on several lists. Adding a work twice changes nothing. A new work goes to the end. `reindex` keeps the lists. A damaged file, or one of a newer schema, is reported and not written. | M |
+| F-LST-3 | A work is moved to a position of its list, counted from 1; a position beyond the end is the end. | M |
+| F-LST-4 | A list shows how many of its works are read. A work that becomes read stays on the list. A work that is not in the library for now (in the trash) is not shown and not counted, and is back after a restore. | M |
+| F-LST-5 | A merge puts the work that stays in the place of the merged one, on every list, once. | M |
+| F-LST-6 | `shelf readlist add|rm|show --list <name>` and `shelf readlist lists|create|rename|delete|move` (`--json`). | M |
+| F-LST-7 | rpc: `lists.list`, `lists.get`, `lists.create`, `lists.rename`, `lists.delete`, `lists.add`, `lists.remove`, `lists.move`. A work shows its `lists` in its details. | M |
+| F-LST-8 | MCP: `get_reading_lists`, and `list` as an argument of `get_reading_list`, `add_to_reading_list` and `remove_from_reading_list`; `create_reading_list` and `reorder_reading_list`. With `mcp.read_only` the write tools are not offered. A list is renamed and deleted by a person, not over MCP. | S |
+
 ### 6.12 Notes Files
 
 A **notes file** is a PDF or TXT file that belongs to a work but is not a book: typically the notes and highlights a person exported from an e-reader (for example the Kindle notebook as a searchable PDF, or a TXT export). It is a file of the work with the role `notes` (the other files have the role `book`). Its text is searched together with the Markdown notes (F-ANN-5).
@@ -377,7 +392,8 @@ shelf fetch <doi or arXiv ID>                 Load a paper (metadata + open-acce
 shelf export [query] [--format bibtex|csl-json|ris] [--out file]  Citations of all works or of a search result
 shelf import-bib <file> [--apply] [--overwrite]  Take over DOIs, venues and cite keys from a BibTeX file (preview unless --apply)
 shelf tag add|rm|delete|list|rename|merge Manage tags
-shelf readlist add|rm|show                Manage the reading list (F-RLS-3)
+shelf readlist add|rm|show                Manage the reading list (F-RLS-3), with --list a topic list
+shelf readlist lists|create|rename|delete|move   Topic lists (F-LST-6)
 shelf link <work> <other> [--note ...]    Link two works by hand; shelf unlink / shelf links (F-LNK-2)
 shelf dupes [--interactive]               Find and clean up duplicates
 shelf trash list                          List what is in the trash, the newest deletion first
@@ -418,7 +434,9 @@ Further requirements for the CLI:
 | `list_tags` | Tag tree with counts |
 | `add_tags` / `remove_tags` | Change tags (write) |
 | `get_reading_list` | The reading list, oldest first (read-only) |
-| `add_to_reading_list` / `remove_from_reading_list` | Put a work on the reading list or take it off (write) |
+| `add_to_reading_list` / `remove_from_reading_list` | Put a work on the reading list or a topic list, or take it off (write) |
+| `get_reading_lists` | The topic lists with their progress (read-only) |
+| `create_reading_list` / `reorder_reading_list` | Create a topic list, move a work in it (write) |
 | `find_duplicates` | List duplicate candidates (read-only) |
 | `propose_organization` | Dry run of the organization pattern as a diff (read-only) |
 
@@ -485,6 +503,7 @@ The web interface is a Phoenix LiveView app in `web/` (ADR 0023). It reads the l
 | F-APP-21 | The facets series and type, the year in the grid and the order of the facet values (F-SRC-6 and the filter `series:`) behave as before the app; they are part of the library view. | S |
 | F-APP-22 | One container image holds shelf and the app; the library and the configuration are volumes (`docs/howto-docker.md`). | M |
 | F-APP-23 | The tags are a folder tree in the sidebar of the library, in place of a flat facet: folders open and close, each has the number of works in and below it, a click shows one folder, "Untagged" the works without a tag. A folder is renamed (onto an existing name: merged after a second click) or deleted after a second click. | S |
+| F-APP-24 | Topic lists (F-LST): the page "Reading list" shows the lists with their progress and makes new ones; a list has its own page (`/reading-list/{id}`) with the works in order, buttons to move them up and down, to mark them as read and to take them off, and to rename or delete the list (after a second click). The page of a work ticks its lists and makes a new one; the selected works of the library are added to a list together. | S |
 
 ### 8.2 Views
 

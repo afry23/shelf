@@ -168,6 +168,10 @@ public sealed class McpSteps(ScenarioEnvironment environment, ConfigSteps worksp
     public void ThenEveryToolExceptEightIsReadOnly(string a, string b, string c, string d, string e, string f, string g, string h) =>
         Assert.All(_tools.Where(t => !new[] { a, b, c, d, e, f, g, h }.Contains(t.Name)), t => Assert.True(t.ProtocolTool.Annotations?.ReadOnlyHint == true, $"{t.Name} is not marked read-only"));
 
+    [Then("every tool except {string}, {string}, {string}, {string}, {string}, {string}, {string}, {string}, {string} and {string} is marked read-only")]
+    public void ThenEveryToolExceptTenIsReadOnly(string a, string b, string c, string d, string e, string f, string g, string h, string i, string j) =>
+        Assert.All(_tools.Where(t => !new[] { a, b, c, d, e, f, g, h, i, j }.Contains(t.Name)), t => Assert.True(t.ProtocolTool.Annotations?.ReadOnlyHint == true, $"{t.Name} is not marked read-only"));
+
     [Then("no tool is marked destructive")]
     public void ThenNoToolIsDestructive() =>
         Assert.All(_tools, t => Assert.True(t.ProtocolTool.Annotations?.DestructiveHint != true, $"{t.Name} is marked destructive"));

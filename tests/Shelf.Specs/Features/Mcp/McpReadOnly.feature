@@ -53,6 +53,7 @@ Feature: A read-only MCP server
       | get_book             |
       | get_links            |
       | get_reading_list     |
+      | get_reading_lists    |
       | get_references       |
       | get_stats            |
       | list_saved_searches  |
@@ -87,6 +88,8 @@ Feature: A read-only MCP server
       | add_tags                 |
       | remove_tags              |
       | add_to_reading_list      |
+      | create_reading_list  |
+      | reorder_reading_list |
       | remove_from_reading_list |
       | link_works               |
       | unlink_works             |
