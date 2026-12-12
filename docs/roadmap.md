@@ -581,6 +581,16 @@ Order: 1 → 2 → 3 → 4 → 5 → 6. Slice 7 can start after 3 and run in par
 | rpc | `stats.overview`: counts over a selection | F-STA-4 |
 | Web | dashboard in place of the statistics page | F-APP-26, F-STA-3 |
 
+### M30 – Upload to Drive
+
+**Goal:** A file of a work goes from its page in the web app into a folder in Google Drive.
+
+**Status:** implemented.
+
+| Area | Content | PRD |
+|---|---|---|
+| Web | a file of a work into a cloud folder with the person's own `rclone` ([ADR 0026](adr/0026-upload-to-drive.md)) | F-APP-27 |
+
 ## 4. Backlog After 1.0
 
 Could items and deferred decisions:

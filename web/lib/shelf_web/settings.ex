@@ -6,6 +6,7 @@ defmodule ShelfWeb.Settings do
 
   def token, do: all().server.token |> blank_to_nil()
   def kindle, do: all().kindle
+  def drive, do: all().drive
   def library, do: all().shelf.library
   def page_size, do: all().ui.page_size
   def page_sizes, do: all().ui.page_sizes

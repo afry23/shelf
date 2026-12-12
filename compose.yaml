@@ -28,9 +28,13 @@ services:
       SHELF_WEB_SMTP_SECURITY: ${SHELF_WEB_SMTP_SECURITY:-}
       SHELF_WEB_SMTP_USERNAME: ${SHELF_WEB_SMTP_USERNAME:-}
       SHELF_WEB_SMTP_PASSWORD: ${SHELF_WEB_SMTP_PASSWORD:-}
+      # "Upload to Drive" (leer = aus, siehe docs/web.md), z. B. gdrive:Books. Dazu /config/rclone unten einbinden.
+      SHELF_WEB_DRIVE_REMOTE: ${SHELF_WEB_DRIVE_REMOTE:-}
     volumes:
       # Bücher, index.db und Modelle. Ordner muss UID 10001 gehören (chown) oder named volume nehmen.
       - ${SHELF_LIBRARY:-./library}:/library
       # Optional: die Konfiguration von shelf und der Web-App.
       # - ./config/shelf.toml:/config/shelf/config.toml:ro
       # - ./config/shelf-web.toml:/config/shelf-web/config.toml:ro
+      # Für "Upload to Drive": Ordner mit rclone.conf, beschreibbar für UID 10001.
+      # - ./config/rclone:/config/rclone

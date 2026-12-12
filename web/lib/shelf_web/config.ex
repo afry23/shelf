@@ -23,7 +23,9 @@ defmodule ShelfWeb.Config do
       smtp_security: "starttls",
       smtp_username: nil,
       smtp_password: nil
-    }
+    },
+    # Upload to Drive (F-APP-27) is off while no remote folder is named.
+    drive: %{remote: nil}
   }
 
   @smtp_securities ~w(starttls tls none)
@@ -47,7 +49,8 @@ defmodule ShelfWeb.Config do
     {:kindle, :smtp_port, ["SHELF_WEB_SMTP_PORT"], :port},
     {:kindle, :smtp_security, ["SHELF_WEB_SMTP_SECURITY"], :string},
     {:kindle, :smtp_username, ["SHELF_WEB_SMTP_USERNAME"], :string},
-    {:kindle, :smtp_password, ["SHELF_WEB_SMTP_PASSWORD"], :string}
+    {:kindle, :smtp_password, ["SHELF_WEB_SMTP_PASSWORD"], :string},
+    {:drive, :remote, ["SHELF_WEB_DRIVE_REMOTE"], :string}
   ]
 
   @type t :: %{required(atom) => %{required(atom) => term}}
@@ -222,6 +225,18 @@ defmodule ShelfWeb.Config do
     |> validate_public_url(config)
     |> validate_secret(config, opts)
     |> validate_kindle(config)
+    |> validate_drive(config)
+  end
+
+  # `remote:folder` of rclone. Without the colon it would be a folder of the server, with a dash an option.
+  defp validate_drive(errors, %{drive: %{remote: remote}}) do
+    check(
+      errors,
+      remote in [nil, ""] or
+        (is_binary(remote) and String.contains?(remote, ":") and
+           not String.starts_with?(remote, "-")),
+      "drive.remote must be an rclone folder such as gdrive:Books"
+    )
   end
 
   # A message names the key, never the value: one of them is a password.

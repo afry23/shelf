@@ -12,6 +12,9 @@
 # The library (books, index.db, installed models) lives in the volume /library; the config files in /config
 # (shelf: /config/shelf/config.toml, web app: /config/shelf-web/config.toml). The container listens on 0.0.0.0, so the
 # web app needs a token: SHELF_WEB_TOKEN, or server.token in its config file.
+#
+# rclone is in the image for "Upload to Drive" (docs/web.md) and `shelf import --from rclone:`. It reads
+# /config/rclone/rclone.conf, which must be writable for UID 10001: rclone stores renewed tokens there.
 
 # ---- 1. shelf: Native AOT, no Node.js ----
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS shelf
@@ -56,9 +59,9 @@ RUN mix assets.setup && mix compile && mix assets.deploy && mix release
 # ---- 3. runtime ----
 FROM debian:trixie-slim AS runtime
 
-# libfontconfig1: SkiaSharp (PDF covers) loads it at runtime. libicu76 and tzdata: the .NET runtime of shelf. The others: Erlang.
+# rclone (MIT): copies files to and from a cloud folder. libfontconfig1: SkiaSharp (PDF covers) loads it at runtime. libicu76 and tzdata: the .NET runtime of shelf. The others: Erlang.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libfontconfig1 libicu76 libstdc++6 openssl libncurses6 ca-certificates curl tzdata \
+    && apt-get install -y --no-install-recommends libfontconfig1 libicu76 libstdc++6 openssl libncurses6 ca-certificates curl tzdata rclone \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 10001 shelf \
     && mkdir /library /config \
