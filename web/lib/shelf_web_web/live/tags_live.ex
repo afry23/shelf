@@ -1,5 +1,5 @@
 defmodule ShelfWebWeb.TagsLive do
-  @moduledoc "The tag tree. A tag is renamed, or merged into another one; shelf changes the works."
+  @moduledoc "The tag tree. A tag is renamed, merged into another one or deleted; shelf changes the works."
   use ShelfWebWeb, :live_view
 
   alias ShelfWeb.{Format, Rpc}
@@ -21,10 +21,25 @@ defmodule ShelfWebWeb.TagsLive do
 
   @impl true
   def handle_event("start", %{"path" => path, "action" => action}, socket)
-      when action in ["rename", "merge"],
+      when action in ["rename", "merge", "delete"],
       do: {:noreply, assign(socket, editing: {path, action})}
 
   def handle_event("cancel", _params, socket), do: {:noreply, assign(socket, editing: nil)}
+
+  def handle_event("delete", _params, %{assigns: %{editing: {path, "delete"}}} = socket) do
+    case Rpc.call("tags.delete", %{"tag" => path}) do
+      {:ok, done} ->
+        message =
+          "Deleted #{done["tag"]} from #{Format.plural(done["changed"], "work", "works")}."
+
+        {:noreply, socket |> assign(message: message, editing: nil) |> load()}
+
+      {:error, {kind, message}} ->
+        {:noreply, assign(socket, error: Format.error_text(kind, message))}
+    end
+  end
+
+  def handle_event("delete", _params, socket), do: {:noreply, socket}
 
   def handle_event("submit", %{"text" => text}, %{assigns: %{editing: {path, action}}} = socket) do
     text = String.trim(text)
@@ -90,10 +105,41 @@ defmodule ShelfWebWeb.TagsLive do
           >
             Merge
           </button>
+          <button
+            type="button"
+            class="btn btn-xs"
+            phx-click="start"
+            phx-value-path={@item["path"]}
+            phx-value-action="delete"
+            aria-label={"Delete #{@item["path"]}"}
+          >
+            Delete
+          </button>
         </span>
       </div>
+      <div
+        :if={@editing == {@item["path"], "delete"}}
+        class="flex flex-wrap items-center gap-2 pb-2"
+      >
+        <span class="flex-1">
+          Delete {@item["path"]} and the tags below it from {Format.plural(
+            @item["works"],
+            "work",
+            "works"
+          )}? The books stay.
+        </span>
+        <button
+          type="button"
+          class="btn btn-error btn-sm"
+          phx-click="delete"
+          aria-label={"Confirm delete #{@item["path"]}"}
+        >
+          Delete tag
+        </button>
+        <button type="button" class="btn btn-sm" phx-click="cancel" aria-label="Cancel">Cancel</button>
+      </div>
       <form
-        :if={editing?(@editing, @item["path"])}
+        :if={editing?(@editing, @item["path"]) and elem(@editing, 1) != "delete"}
         id="tag-form"
         phx-submit="submit"
         class="flex flex-wrap items-end gap-2 pb-2"

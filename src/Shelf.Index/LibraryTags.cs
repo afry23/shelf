@@ -18,21 +18,34 @@ public sealed record TagResult(int Works, int Changed);
 /// </summary>
 public static class LibraryTags
 {
+    /// <summary>The tags with their works; two spellings of one tag are one entry, under the spelling that sorts first.</summary>
     /// <exception cref="IndexException">There is no usable index.</exception>
     public static IReadOnlyList<TagCount> List(string root)
     {
         using var connection = IndexDatabase.OpenRead(IndexDatabase.PathFor(Normalize(root)));
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT t.path, COUNT(wt.work_id) FROM tags t JOIN work_tags wt ON wt.tag_id = t.id GROUP BY t.id ORDER BY t.path";
+        command.CommandText = "SELECT t.path, wt.work_id FROM tags t JOIN work_tags wt ON wt.tag_id = t.id ORDER BY t.path";
         using var reader = command.ExecuteReader();
-        var tags = new List<TagCount>();
+        var tags = new Dictionary<string, (string Tag, HashSet<string> Works)>(TagNames.Comparer);
         while (reader.Read())
         {
-            tags.Add(new TagCount(reader.GetString(0), reader.GetInt32(1)));
+            var path = reader.GetString(0);
+            if (!tags.TryGetValue(path, out var entry))
+            {
+                tags[path] = entry = (path, new HashSet<string>(StringComparer.Ordinal));
+            }
+
+            entry.Works.Add(reader.GetString(1));
         }
 
-        return tags;
+        return [.. tags.Values.OrderBy(t => t.Tag, StringComparer.Ordinal).Select(t => new TagCount(t.Tag, t.Works.Count))];
     }
+
+    /// <summary>The tag as the library would store it (F-TAG-8).</summary>
+    public static string Spelled(string root, string tag) => Spellings(root).Apply(tag);
+
+    /// <summary>The spellings in use in the library.</summary>
+    public static TagSpellings Spellings(string root) => new(AllTags(root));
 
     /// <summary>The works that a search finds (the search language of <c>shelf search</c>).</summary>
     public static IReadOnlyList<Ulid> Find(string root, SearchQuery query)
@@ -43,51 +56,79 @@ public static class LibraryTags
     }
 
     /// <exception cref="LibraryEditException">No work was named.</exception>
-    public static TagResult Add(string root, string tag, IReadOnlyCollection<Ulid> works) =>
-        Change(root, $"tag add", works, tags => tags.Contains(tag) ? null : [.. tags, tag]);
+    public static TagResult Add(string root, string tag, IReadOnlyCollection<Ulid> works)
+    {
+        var spelled = Spelled(root, tag);
+        return Change(root, $"tag add", works, tags => tags.Contains(spelled, TagNames.Comparer) ? null : [.. tags, spelled]);
+    }
 
     /// <summary>Removes exactly this tag; the tags below it stay.</summary>
     public static TagResult Remove(string root, string tag, IReadOnlyCollection<Ulid> works) =>
-        Change(root, "tag rm", works, tags => tags.Contains(tag) ? [.. tags.Where(t => t != tag)] : null);
+        Change(root, "tag rm", works, tags => tags.Contains(tag, TagNames.Comparer) ? [.. tags.Where(t => !TagNames.Comparer.Equals(t, tag))] : null);
 
     /// <summary>Gives the work exactly these tags, in one undoable step (one journal).</summary>
     /// <exception cref="LibraryEditException">No such work.</exception>
     public static TagResult SetTags(string root, Ulid work, IReadOnlyList<string> tags)
     {
         ArgumentNullException.ThrowIfNull(tags);
-        return Change(root, "tag set", [work], current => current.SequenceEqual(tags, StringComparer.Ordinal) ? null : tags);
+        var spellings = Spellings(root);
+        IReadOnlyList<string> spelled = [.. tags.Select(spellings.Apply).Distinct(TagNames.Comparer)];
+        return Change(root, "tag set", [work], current => current.SequenceEqual(spelled, StringComparer.Ordinal) ? null : spelled);
     }
 
-    /// <summary>Renames the tag and the tags below it on every work. The new name must not be in use.</summary>
+    /// <summary>Deletes the tag and the tags below it on every work (F-TAG-7); the works stay.</summary>
+    /// <exception cref="LibraryEditException">No work has the tag.</exception>
+    public static TagResult Delete(string root, string tag)
+    {
+        RequireTag(AllTags(root), tag);
+        return Change(
+            root,
+            "tag delete",
+            works: null,
+            tags => tags.Any(t => TagNames.IsSameOrBelow(t, tag))
+                ? [.. tags.Where(t => !TagNames.IsSameOrBelow(t, tag))]
+                : null);
+    }
+
+    /// <summary>
+    /// Renames the tag and the tags below it on every work. The new name must not be in use; it may differ from the old
+    /// one in case only.
+    /// </summary>
     /// <exception cref="LibraryEditException">No work has the tag, or the new name is in use.</exception>
     public static TagResult Rename(string root, string from, string to)
     {
         var existing = AllTags(root);
         RequireTag(existing, from);
-        if (existing.Any(t => TagNames.IsSameOrBelow(t, to)))
+        var caseOnly = TagNames.Comparer.Equals(from, to);
+        if (!caseOnly && existing.Any(t => TagNames.IsSameOrBelow(t, to)))
         {
             throw new LibraryEditException($"tag '{to}' already exists; use tag merge");
         }
 
-        return Move(root, "tag rename", from, to);
+        return Move(root, "tag rename", from, to, existing);
     }
 
     /// <summary>Puts the tag and the tags below it into <paramref name="into"/>, which may exist; a work that has both keeps one.</summary>
     /// <exception cref="LibraryEditException">No work has the tag.</exception>
     public static TagResult Merge(string root, string from, string into)
     {
-        RequireTag(AllTags(root), from);
-        return Move(root, "tag merge", from, into);
+        var existing = AllTags(root);
+        RequireTag(existing, from);
+        return Move(root, "tag merge", from, into, existing);
     }
 
-    private static TagResult Move(string root, string label, string from, string to) =>
-        Change(
+    private static TagResult Move(string root, string label, string from, string to, List<string> existing)
+    {
+        // The tags that move do not say how the new place is spelled: the others do.
+        var spellings = new TagSpellings(existing.Where(t => !TagNames.IsSameOrBelow(t, from)));
+        return Change(
             root,
             label,
             works: null,
             tags => tags.Any(t => TagNames.IsSameOrBelow(t, from))
-                ? [.. tags.Select(t => TagNames.IsSameOrBelow(t, from) ? TagNames.Move(t, from, to) : t).Distinct(StringComparer.Ordinal)]
+                ? [.. tags.Select(t => TagNames.IsSameOrBelow(t, from) ? spellings.Apply(TagNames.Move(t, from, to)) : t).Distinct(TagNames.Comparer)]
                 : null);
+    }
 
     private static void RequireTag(List<string> existing, string tag)
     {

@@ -561,6 +561,44 @@ defmodule Dataset do
     end
   end
 
+  # tags.list over the same works, for the tag tree beside the library.
+  def tags(works) do
+    tagged = Enum.map(works, &(&1["tags"] || []))
+    paths = tagged |> Enum.concat() |> Enum.uniq()
+
+    %{
+      "result" => %{
+        "tags" => length(paths),
+        "untagged" => Enum.count(tagged, &(&1 == [])),
+        "roots" => folders(paths, tagged, [])
+      }
+    }
+  end
+
+  defp folders(paths, tagged, above) do
+    depth = length(above)
+
+    paths
+    |> Enum.map(&String.split(&1, "/"))
+    |> Enum.filter(&(Enum.take(&1, depth) == above and length(&1) > depth))
+    |> Enum.map(&Enum.at(&1, depth))
+    |> Enum.uniq()
+    |> Enum.sort()
+    |> Enum.map(fn name ->
+      path = Enum.join(above ++ [name], "/")
+
+      %{
+        "name" => name,
+        "path" => path,
+        "works" => Enum.count(tagged, fn tags -> Enum.any?(tags, &below?(&1, path)) end),
+        "direct" => Enum.count(tagged, &(path in &1)),
+        "children" => folders(paths, tagged, above ++ [name])
+      }
+    end)
+  end
+
+  defp below?(tag, path), do: tag == path or String.starts_with?(tag, path <> "/")
+
   defp to_int(nil, d), do: d
   defp to_int(n, _) when is_integer(n), do: n
 
@@ -574,6 +612,9 @@ defmodule Dataset do
   defp tokens(q), do: Regex.scan(~r/(?:[^\s"]|"[^"]*")+/, q) |> List.flatten()
 
   defp filter(works, []), do: {:ok, works}
+
+  defp filter(works, ["-has:tags" | rest]),
+    do: filter(Enum.filter(works, &(&1["tags"] in [nil, []])), rest)
 
   defp filter(works, [token | rest]) do
     case Regex.run(
@@ -591,6 +632,9 @@ defmodule Dataset do
           {n, ""} -> filter(Enum.filter(works, &(&1["year"] == n)), rest)
           _ -> {:error, "year: '#{v}' is not a number"}
         end
+
+      [_, "tag", v] ->
+        filter(Enum.filter(works, fn w -> Enum.any?(values(w, "tag"), &below?(&1, v)) end), rest)
 
       [_, field, v] ->
         filter(Enum.filter(works, &(v in values(&1, field))), rest)
@@ -736,6 +780,9 @@ defmodule Fake do
   defp respond(id, method, params, fixtures) do
     spec =
       case lookup(fixtures, method, params) do
+        nil when method == "tags.list" and is_map_key(fixtures, "works.browse") ->
+          Dataset.tags(fixtures["works.browse"]["dataset"] || [])
+
         nil when method == "status" ->
           %{"result" => %{"protocol" => 1, "version" => "fake", "works" => 0, "files" => 0}}
 

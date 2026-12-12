@@ -140,6 +140,7 @@ Feature: Reading the library over rpc
     When I call rpc "tags.list"
     Then the rpc answer is a success
     And the rpc result contains "kubernetes"
+    And the rpc result field "untagged" is 0
 
   Scenario: The list of the reading list is empty at first
     When I call rpc "readingList.list"

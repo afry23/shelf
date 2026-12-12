@@ -275,7 +275,7 @@ Every command supports `--json`. Commands that work on a library accept `--libra
 | `shelf fetch <doi\|arXiv ID>` | Add a paper: metadata and open-access PDF from arXiv, or via Unpaywall for a DOI |
 | `shelf export [query] [--format bibtex\|csl-json\|ris]` | Citations of all works or of a search result |
 | `shelf import-bib <file> [--apply]` | Take over DOIs, venues and cite keys from a BibTeX file (preview unless `--apply`) |
-| `shelf tag add\|rm\|list\|rename\|merge\|suggest` | Manage tags; `tag add <tag> --query "<search>"` tags in bulk; `tag suggest <work>` proposes the tags of similar books (`--apply` takes them over) |
+| `shelf tag add\|rm\|delete\|list\|rename\|merge\|suggest` | Manage tags; `tag add <tag> --query "<search>"` tags in bulk; `tag suggest <work>` proposes the tags of similar books (`--apply` takes them over) |
 | `shelf dupes [--interactive]` | Find and clean up duplicates |
 | `shelf merge <a> <b>` / `shelf split <work> <file>` | Fix grouping by hand |
 | `shelf add <work> <file> [--replace <file>]` | Add a file to a work, for example a new version |
@@ -301,7 +301,7 @@ Run `shelf <command> --help` for all options.
 
 ### Search syntax
 
-Free text, phrases `"..."`, prefixes `kube*`, negation `-tag:x`, and filters: `author:`, `title:`, `tag:`, `lang:`, `year:>2015`, `format:pdf`, `publisher:`, `status:unread`, `series:"Name of the series"`, and for papers `type:paper`, `doi:`, `arxiv:`, `venue:`.
+Free text, phrases `"..."`, prefixes `kube*`, negation `-tag:x`, and filters (`tag:a/b` is the folder `a/b` and everything below it, without regard to case): `author:`, `title:`, `tag:`, `lang:`, `year:>2015`, `format:pdf`, `publisher:`, `status:unread`, `has:tags`, `series:"Name of the series"`, and for papers `type:paper`, `doi:`, `arxiv:`, `venue:`.
 
 ```sh
 shelf search 'author:kleppmann year:>2015 "stream processing"'

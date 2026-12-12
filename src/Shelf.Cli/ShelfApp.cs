@@ -109,7 +109,7 @@ public static class ShelfApp
         });
 
         // A word that starts with @ is a saved search (F-SRC-9), not a response file.
-        var parseResult = root.Parse(args, new ParserConfiguration { ResponseFileTokenReplacer = null });
+        var parseResult = root.Parse(args, new ParserConfiguration { ResponseFileTokenReplacer = null, EnablePosixBundling = false });
         ShelfAppLog.Parsed(logger, parseResult.Tokens.Count, parseResult.Errors.Count);
         if (parseResult.Errors.Count > 0)
         {

@@ -192,9 +192,9 @@ public static partial class QueryParser
                     : throw new QueryException($"readinglist: '{value}' is not one of yes, no");
             case FieldKind.Has:
                 var thing = value.ToLowerInvariant();
-                return thing is "links"
+                return thing is "links" or "tags"
                     ? new ValueFilter(FieldKind.Has, thing, negated)
-                    : throw new QueryException($"has: '{value}' is not one of links");
+                    : throw new QueryException($"has: '{value}' is not one of links, tags");
             case FieldKind.Linked:
                 return new ValueFilter(FieldKind.Linked, value, negated);
             case FieldKind.Type:

@@ -41,7 +41,7 @@ defmodule ShelfWeb.Rpc do
     readingList.add readingList.remove files.delete files.split files.move
     annotations.add annotations.update annotations.delete
     duplicates.keep duplicates.trash duplicates.ignore duplicates.ignoreProbable
-    tags.rename tags.merge savedSearches.save savedSearches.remove review.accept review.dismiss
+    tags.rename tags.merge tags.delete savedSearches.save savedSearches.remove review.accept review.dismiss
     organize.apply undo trash.restore)
 
   @doc "The methods that change the library."

@@ -1,7 +1,7 @@
 @F-APP-10 @M25
 Feature: The reading list and the tags
   The reading list shows the works to read, the oldest first. A work leaves it when a person marks it as read or
-  takes it off. The tags page shows the tag tree and renames or merges a tag. Every change goes through shelf.
+  takes it off. The tags page shows the tag tree and renames, merges or deletes a tag. Every change goes through shelf.
 
   Scenario: An empty reading list
     Given the app has no token
@@ -94,3 +94,13 @@ Feature: The reading list and the tags
     When I click the "Rename devops" button
     And I click the "Cancel" button
     Then the page does not show the text "New name"
+
+  Scenario: A tag is deleted only after a second click
+    Given the app has no token
+    And the tag tree "cloud" with the child "cloud/kubernetes" and the tag "devops"
+    And shelf deletes "devops" on 4 works
+    And I opened "/tags"
+    When I click the "Delete devops" button
+    Then the page shows the text "The books stay"
+    When I click the "Confirm delete devops" button
+    Then the page shows the text "Deleted devops from 4 works."

@@ -11,9 +11,10 @@ internal static class TagCommand
 {
     public static Command Create(Option<bool> json, TextWriter stdout, TextWriter stderr, CliEnvironment environment)
     {
-        var command = new Command("tag", "Manage tags: add, rm, list, rename, merge, suggest");
+        var command = new Command("tag", "Manage tags: add, rm, delete, list, rename, merge, suggest");
         command.Subcommands.Add(Select("add", "Add a tag to works and/or to the works that a search finds", json, stdout, stderr, environment, add: true));
         command.Subcommands.Add(Select("rm", "Remove a tag (only that tag, not the ones below it) from works and/or the works that a search finds", json, stdout, stderr, environment, add: false));
+        command.Subcommands.Add(Delete(json, stdout, stderr, environment));
         command.Subcommands.Add(List(json, stdout, stderr, environment));
         command.Subcommands.Add(Suggest(json, stdout, stderr, environment));
         command.Subcommands.Add(Move("rename", "Rename a tag and the tags below it on every work (the new name must be unused)", json, stdout, stderr, environment, merge: false));
@@ -181,6 +182,12 @@ internal static class TagCommand
                 return ExitCodes.Error;
             }
 
+            // The message names the tag as the library stores it (F-TAG-8).
+            if (add)
+            {
+                normalized = LibraryTags.Spelled(context.Root, normalized);
+            }
+
             var result = add ? LibraryTags.Add(context.Root, normalized, ids) : LibraryTags.Remove(context.Root, normalized, ids);
             if (parseResult.GetValue(json))
             {
@@ -200,6 +207,44 @@ internal static class TagCommand
                 stdout.WriteLine(add
                     ? $"Added '{normalized}' to {changed}{(unchanged > 0 ? $" ({unchanged} already had it)" : string.Empty)}"
                     : $"Removed '{normalized}' from {changed}{(unchanged > 0 ? $" ({unchanged} did not have it)" : string.Empty)}");
+            }
+
+            return ExitCodes.Success;
+        });
+        return command;
+    }
+
+    private static Command Delete(Option<bool> json, TextWriter stdout, TextWriter stderr, CliEnvironment environment)
+    {
+        var tag = new Argument<string>("tag") { Description = "The tag to delete, with the tags below it" };
+        var library = LibraryContext.CreateOption();
+        var command = new Command("delete", "Delete a tag and the tags below it on every work; the works stay");
+        command.Arguments.Add(tag);
+        command.Options.Add(library);
+        command.SetAction(parseResult =>
+        {
+            var given = parseResult.GetRequiredValue(tag);
+            if (!TagNames.TryNormalize(given, out var normalized, out var problem))
+            {
+                stderr.WriteLine($"error: tag '{given}': {problem}");
+                return ExitCodes.Usage;
+            }
+
+            var context = LibraryContext.Open(parseResult.GetValue(library), environment, stderr);
+            var result = LibraryTags.Delete(context.Root, normalized);
+            if (parseResult.GetValue(json))
+            {
+                stdout.WriteLine(JsonOutput.Write(writer =>
+                {
+                    writer.WriteStartObject();
+                    JsonOutput.Property(writer, "tag", normalized);
+                    JsonOutput.Property(writer, "changed", result.Changed);
+                    writer.WriteEndObject();
+                }));
+            }
+            else
+            {
+                stdout.WriteLine($"Deleted '{normalized}' from {TextFormat.Plural(result.Changed, "work", "works")}");
             }
 
             return ExitCodes.Success;

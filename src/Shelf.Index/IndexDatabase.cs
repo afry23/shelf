@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using Shelf.Core.Model;
 
 namespace Shelf.Index;
 
@@ -43,6 +44,9 @@ public static class IndexDatabase
 
     /// <summary>Opens an existing index for reading and writing.</summary>
     /// <exception cref="IndexException">The file is missing, or its schema version is not the current one.</exception>
+    /// <summary>SQL function <c>(path, value, prefix)</c>: the tag filter of the query language (F-TAG-9).</summary>
+    internal const string TagMatches = "shelf_tag_matches";
+
     public static SqliteConnection OpenWrite(string path) => OpenExisting(path, SqliteOpenMode.ReadWrite);
 
     /// <summary>
@@ -183,6 +187,11 @@ public static class IndexDatabase
         try
         {
             connection.Open();
+            // lower() of SQLite knows ASCII only, and a tag may be written with umlauts.
+            connection.CreateFunction<string, string, long, bool>(
+                TagMatches,
+                (tag, value, prefix) => prefix != 0 ? tag.StartsWith(value, StringComparison.OrdinalIgnoreCase) : TagNames.IsSameOrBelow(tag, value),
+                isDeterministic: true);
             if (mode != SqliteOpenMode.ReadOnly && configureJournal)
             {
                 // Persists in the file; a reader (read-only or query_only) does not need to set it again on every start.

@@ -71,7 +71,6 @@ Feature: The library as a shelf
 
     Examples:
       | facet                           | count | first                       |
-      | Tags: architektur/ddd           | 2     | Event Sourcing in Practice  |
       | Authors: Lukas Weiß             | 1     | Verteilte Systeme verstehen |
       | Language: de                    | 1     | Verteilte Systeme verstehen |
       | Year: 2019                      | 1     | Kubernetes Patterns         |

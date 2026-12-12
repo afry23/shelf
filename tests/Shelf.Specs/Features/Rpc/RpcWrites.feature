@@ -216,6 +216,30 @@ Feature: Changing the library over rpc
     Then the rpc result field "changed" is 1
     And the file "library/Ibryam/Kubernetes Patterns/book.json" contains "ops"
 
+  @F-TAG-7 @M26
+  Scenario: tags.delete removes a tag and the tags below it from every work
+    When I call rpc "tags.delete" with:
+      """
+      { "tag": "cloud" }
+      """
+    Then the rpc result field "tag" is "cloud"
+    And the rpc result field "changed" is 2
+    When I call rpc "tags.list"
+    Then the rpc result does not contain "cloud"
+
+  @F-TAG-7 @M26
+  Scenario Outline: tags.delete refuses a tag that it cannot delete
+    When I call rpc "tags.delete" with:
+      """
+      { "tag": "<tag>" }
+      """
+    Then the rpc error message contains "<message>"
+
+    Examples:
+      | tag  | message                |
+      | nope | no work has the tag    |
+      | a//b | has an empty part      |
+
   Scenario: Undo reverts the last change of the library
     When I call rpc "works.bulkEdit" with:
       """

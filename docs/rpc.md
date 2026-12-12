@@ -85,7 +85,7 @@ The calls go into `LibraryService`, so a rule of the CLI is a rule of rpc. Resul
 | `annotations.export`, `annotations.resurface` | `format`, `q`; `count`, `date` | files with `content`; highlights |
 | `citations.export` | `format`, `query` | `fileName`, `content`, `works`, `skipped` |
 | `duplicates.list`, `.keep`, `.trash`, `.ignore`, `.probable`, `.ignoreProbable` | `fileId`; `a`, `b` | the groups, or the outcome |
-| `tags.list`, `tags.rename`, `tags.merge` | `from`, `to`, `into` | the tree, or the count |
+| `tags.list`, `tags.rename`, `tags.merge`, `tags.delete` | `from`, `to`, `into`, `tag` | the tree with the number of untagged works, or the count |
 | `savedSearches.list`, `.save`, `.remove` | `name`, `query` | the searches |
 | `review.list`, `review.accept`, `review.dismiss` | `id`, `into` | the queue, or the outcome |
 | `organize.preview`, `organize.apply` | `pattern` | the moves |

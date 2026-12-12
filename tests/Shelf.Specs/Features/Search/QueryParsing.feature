@@ -24,6 +24,7 @@ Feature: The search query language
       | title:kube*                                  | filters: title:kube*                                         |
       | tag:cloud/azure                              | filters: tag:cloud/azure                                     |
       | -tag:devops                                  | filters: -tag:devops                                         |
+      | -has:tags                                    | filters: -has:tags                                           |
       | publisher:manning                            | filters: publisher:manning                                   |
       | PUBLISHER:Manning                            | filters: publisher:Manning                                   |
       | publisher:"Manning Publications"             | filters: publisher:"Manning Publications"                    |

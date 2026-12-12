@@ -155,7 +155,7 @@ public static class LibraryEditor
             Abstract = t.Abstract ?? s.Abstract,
             Keywords = t.Keywords.Count > 0 ? t.Keywords : s.Keywords,
             Rating = t.Rating ?? s.Rating,
-            Tags = [.. t.Tags.Concat(s.Tags).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
+            Tags = [.. t.Tags.Concat(s.Tags).Distinct(TagNames.Comparer).Order(StringComparer.Ordinal)],
             ReadStatus = mergedStatus,
             FinishedAt = mergedStatus == ReadStatus.Read ? new[] { t.FinishedAt, s.FinishedAt }.Max() : null,
             ReadingListAt = mergedStatus == ReadStatus.Read ? null : new[] { t.ReadingListAt, s.ReadingListAt }.Where(r => r.HasValue).Min(),

@@ -10,6 +10,7 @@ defmodule ShelfWebWeb.LibraryLive do
   use ShelfWebWeb, :live_view
 
   import ShelfWebWeb.BookComponents, only: [cover: 1]
+  import ShelfWebWeb.TagTree, only: [tag_tree: 1]
   import ShelfWebWeb.UploadComponents, only: [upload_zone: 1]
 
   alias ShelfWeb.{Query, Rpc, Settings}
@@ -30,6 +31,12 @@ defmodule ShelfWebWeb.LibraryLive do
        page_title: "Library",
        stored: %{view: nil, limit: nil},
        expanded: MapSet.new(),
+       tag_tree: nil,
+       open_tags: MapSet.new(),
+       shown_tags: [],
+       tag_action: nil,
+       tag_error: nil,
+       tag_merge: nil,
        list: nil,
        error: nil,
        select_mode: false,
@@ -60,7 +67,28 @@ defmodule ShelfWebWeb.LibraryLive do
         facet_sort: params["facetSort"] || ""
       )
 
-    {:noreply, socket |> load() |> load_saved()}
+    {:noreply, socket |> open_selected() |> load() |> load_saved() |> load_tags()}
+  end
+
+  # The folders above a tag that was just chosen are opened; they can be closed again.
+  defp open_selected(socket) do
+    selected = Query.tag_values(socket.assigns.q)
+
+    above =
+      for tag <- selected -- socket.assigns.shown_tags,
+          parts = String.split(tag, "/"),
+          n <- 1..(length(parts) - 1)//1,
+          do: parts |> Enum.take(n) |> Enum.join("/")
+
+    assign(socket, shown_tags: selected, open_tags: Enum.into(above, socket.assigns.open_tags))
+  end
+
+  # A tree that cannot be read is no reason to hide the books.
+  defp load_tags(socket) do
+    case Rpc.call("tags.list", %{}) do
+      {:ok, %{"tags" => n} = tree} when n > 0 -> assign(socket, tag_tree: tree)
+      _ -> assign(socket, tag_tree: nil)
+    end
   end
 
   # -- loading
@@ -117,6 +145,106 @@ defmodule ShelfWebWeb.LibraryLive do
 
   def handle_event("remove", %{"token" => token}, socket),
     do: {:noreply, patch(socket, q: Query.remove(socket.assigns.q, token), offset: nil)}
+
+  # -- the tag tree
+
+  def handle_event("tag_pick", %{"path" => path}, socket) do
+    q = socket.assigns.q
+    choice = if Query.tag_values(q) == [String.downcase(path)], do: nil, else: path
+    {:noreply, patch(socket, q: Query.select_tag(q, choice), offset: nil)}
+  end
+
+  def handle_event("tag_all", _params, socket),
+    do: {:noreply, patch(socket, q: Query.select_tag(socket.assigns.q, nil), offset: nil)}
+
+  def handle_event("tag_untagged", _params, socket) do
+    q = socket.assigns.q
+    choice = if Query.untagged?(q), do: nil, else: :untagged
+    {:noreply, patch(socket, q: Query.select_tag(q, choice), offset: nil)}
+  end
+
+  def handle_event("tag_open", %{"path" => path}, socket) do
+    open = socket.assigns.open_tags
+    lower = String.downcase(path)
+
+    open =
+      if opened?(open, path),
+        do: MapSet.reject(open, &(String.downcase(&1) == lower)),
+        else: MapSet.put(open, path)
+
+    {:noreply,
+     socket
+     |> assign(open_tags: open)
+     |> store_open_tags()}
+  end
+
+  def handle_event("tag_menu", %{"path" => path}, socket) do
+    action = if socket.assigns.tag_action == {:menu, path}, do: nil, else: {:menu, path}
+    {:noreply, assign(socket, tag_action: action, tag_error: nil, tag_merge: nil)}
+  end
+
+  def handle_event("tag_edit", %{"what" => what, "path" => path}, socket)
+      when what in ["rename", "delete"],
+      do: {:noreply, assign(socket, tag_action: {String.to_existing_atom(what), path})}
+
+  def handle_event("tag_cancel", _params, socket),
+    do: {:noreply, assign(socket, tag_action: nil, tag_error: nil, tag_merge: nil)}
+
+  def handle_event(
+        "tag_rename",
+        %{"text" => text},
+        %{assigns: %{tag_action: {:rename, from}}} = socket
+      ) do
+    to = String.trim(text)
+
+    case Rpc.call("tags.rename", %{"from" => from, "to" => to}) do
+      {:ok, done} ->
+        {:noreply, tag_moved(socket, "Renamed", "to", done)}
+
+      {:error, {kind, message}} ->
+        # As in Bear, the name of another folder means: put the two together. shelf says when the name is in use.
+        merge = if kind == :conflict and message =~ "already exists", do: to
+
+        {:noreply, assign(socket, tag_error: error_text(kind, message), tag_merge: merge)}
+    end
+  end
+
+  def handle_event(
+        "tag_merge",
+        _params,
+        %{assigns: %{tag_action: {:rename, from}, tag_merge: into}} = socket
+      )
+      when into != nil do
+    case Rpc.call("tags.merge", %{"from" => from, "into" => into}) do
+      {:ok, done} ->
+        {:noreply, tag_moved(socket, "Merged", "into", done)}
+
+      {:error, {kind, message}} ->
+        {:noreply, assign(socket, tag_error: error_text(kind, message))}
+    end
+  end
+
+  def handle_event("tag_delete", _params, %{assigns: %{tag_action: {:delete, path}}} = socket) do
+    case Rpc.call("tags.delete", %{"tag" => path}) do
+      {:ok, done} ->
+        notice =
+          "Deleted #{done["tag"]} from #{plural(done["changed"], "book", "books")}. Undo with shelf undo."
+
+        open = MapSet.reject(socket.assigns.open_tags, &Query.below?(&1, path))
+
+        {:noreply,
+         socket
+         |> assign(notice: notice, open_tags: open, tag_action: nil, tag_error: nil)
+         |> store_open_tags()
+         |> patch(q: Query.move_tags(socket.assigns.q, path, nil), offset: nil)}
+
+      {:error, {kind, message}} ->
+        {:noreply, assign(socket, tag_error: error_text(kind, message))}
+    end
+  end
+
+  def handle_event(event, _params, socket) when event in ~w(tag_rename tag_merge tag_delete),
+    do: {:noreply, socket}
 
   # -- selection and bulk edit
 
@@ -192,7 +320,8 @@ defmodule ShelfWebWeb.LibraryLive do
            bulk: nil,
            bulk_error: nil
          )
-         |> load()}
+         |> load()
+         |> load_tags()}
 
       {:error, {kind, message}} ->
         {:noreply, assign(socket, bulk_error: error_text(kind, message))}
@@ -337,7 +466,44 @@ defmodule ShelfWebWeb.LibraryLive do
       limit: int(params["limit"], nil)
     }
 
-    {:noreply, socket |> assign(stored: stored) |> load()}
+    open = String.split(params["openTags"] || "", "\n", trim: true)
+
+    {:noreply,
+     socket
+     |> assign(stored: stored, open_tags: Enum.into(open, socket.assigns.open_tags))
+     |> load()}
+  end
+
+  defp opened?(open, path) do
+    lower = String.downcase(path)
+    Enum.any?(open, &(String.downcase(&1) == lower))
+  end
+
+  defp store_open_tags(socket) do
+    value = socket.assigns.open_tags |> Enum.sort() |> Enum.join("\n")
+    push_event(socket, "store", %{key: "shelf.openTags", value: value})
+  end
+
+  # After a rename or a merge the chosen and the open folders follow the tag to its new place.
+  defp tag_moved(socket, verb, joiner, %{"from" => from, "to" => to} = done) do
+    notice =
+      "#{verb} #{from} #{joiner} #{to} on #{plural(done["changed"], "book", "books")}. Undo with shelf undo."
+
+    open =
+      MapSet.new(socket.assigns.open_tags, fn path ->
+        if Query.below?(path, from), do: Query.move_path(path, from, to), else: path
+      end)
+
+    socket
+    |> assign(
+      notice: notice,
+      open_tags: open,
+      tag_action: nil,
+      tag_error: nil,
+      tag_merge: nil
+    )
+    |> store_open_tags()
+    |> patch(q: Query.move_tags(socket.assigns.q, from, to), offset: nil)
   end
 
   defp create_work(path, client_name, values) do
@@ -464,7 +630,8 @@ defmodule ShelfWebWeb.LibraryLive do
     assigns =
       assign(assigns,
         sort_fields: @sort_fields,
-        groups: Query.groups(),
+        # The tags are folders of their own (F-APP-23), not a flat group of filters.
+        groups: Enum.reject(Query.groups(), &(elem(&1, 0) == "tags")),
         view: view(%{assigns: assigns}),
         limit: limit(%{assigns: assigns}),
         tokens: Query.tokens(assigns.q)
@@ -733,6 +900,16 @@ defmodule ShelfWebWeb.LibraryLive do
                 <button type="submit" class="btn btn-sm">Save search</button>
               </form>
             </section>
+            <.tag_tree
+              :if={@tag_tree}
+              tree={@tag_tree}
+              open={@open_tags}
+              selected={Query.tag_values(@q)}
+              untagged={Query.untagged?(@q)}
+              action={@tag_action}
+              error={@tag_error}
+              merge={@tag_merge}
+            />
             <section :for={{key, label, field} <- @groups} :if={@list && @list["facets"][key] != []}>
               <div class="flex items-baseline justify-between gap-2">
                 <h3 class="font-semibold">{label}</h3>

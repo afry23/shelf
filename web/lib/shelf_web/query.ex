@@ -53,11 +53,72 @@ defmodule ShelfWeb.Query do
       else: "#{field}:#{value}"
   end
 
+  @untagged "-has:tags"
+
+  @doc "The tags that the query asks for (`tag:`, not negated), in lower case: a tag has no case."
+  def tag_values(q) do
+    for token <- tokens(q), value = tag_of(token, "tag:"), do: String.downcase(value)
+  end
+
+  def untagged?(q), do: @untagged in tokens(q)
+
+  @doc "The query for one folder of the tag tree, `:untagged` or nil for all books; the other filters stay."
+  def select_tag(q, choice) do
+    kept = Enum.reject(tokens(q), &(&1 == @untagged or tag_of(&1, "tag:") != nil))
+
+    token =
+      case choice do
+        nil -> []
+        :untagged -> [@untagged]
+        path -> [filter_token("tag", path)]
+      end
+
+    Enum.join(kept ++ token, " ")
+  end
+
+  @doc "The query after a tag was renamed to `to`, or deleted (nil): the filters on it and below it follow."
+  def move_tags(q, from, to) do
+    q
+    |> tokens()
+    |> Enum.flat_map(fn token ->
+      {prefix, value} =
+        case {tag_of(token, "tag:"), tag_of(token, "-tag:")} do
+          {nil, nil} -> {nil, nil}
+          {nil, value} -> {"-", value}
+          {value, _} -> {"", value}
+        end
+
+      cond do
+        value == nil or not below?(value, from) -> [token]
+        to == nil -> []
+        true -> [prefix <> filter_token("tag", move_path(value, from, to))]
+      end
+    end)
+    |> Enum.join(" ")
+  end
+
+  @doc "True for the tag itself and every tag below it, without regard to case."
+  def below?(tag, ancestor) do
+    tag = String.downcase(tag)
+    ancestor = String.downcase(ancestor)
+    tag == ancestor or String.starts_with?(tag, ancestor <> "/")
+  end
+
+  @doc "`path` with its start `from` replaced by `to`; the path must be `below?` it."
+  def move_path(path, from, to), do: to <> String.slice(path, String.length(from)..-1//1)
+
+  defp tag_of(token, field) do
+    if String.starts_with?(token, field),
+      do: token |> String.replace_prefix(field, "") |> String.trim("\"")
+  end
+
   def has?(q, token), do: token in tokens(q)
   def add(q, token), do: if(has?(q, token), do: q, else: Enum.join(tokens(q) ++ [token], " "))
   def remove(q, token), do: tokens(q) |> Enum.reject(&(&1 == token)) |> Enum.join(" ")
 
   @doc "\"Format: pdf\" for `format:pdf`; the token itself for anything that is not a facet filter."
+  def describe(@untagged), do: "Untagged"
+
   def describe(token) do
     with [_, neg, field, value] <- Regex.run(~r/^(-?)([a-z]+):(.*)$/, token),
          {_, label, _} <- Enum.find(@groups, fn {_, _, f} -> f == field end) do
