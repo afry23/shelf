@@ -23,6 +23,9 @@ public sealed record WorkItem(
 /// <summary>The reading list (F-RLS-5): the works on it, the one put on first at the top.</summary>
 public sealed record ReadingListResponse(int Total, WorkItem[] Works);
 
+/// <summary>A topic list with its works, in its order.</summary>
+public sealed record TopicListResponse(string Id, string Name, int Total, int Read, WorkItem[] Works);
+
 public sealed record FacetValue(string Value, int Count);
 
 public sealed record Facets(
@@ -115,6 +118,7 @@ public sealed record WorkDetail(
     string[] Tags,
     string ReadStatus,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ReadingListAt,
+    TopicListRef[] Lists,
     bool HasCover,
     WorkFile[] Files,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ReadFile,

@@ -27,6 +27,8 @@ namespace Shelf.Mcp;
 [JsonSerializable(typeof(TagChange))]
 [JsonSerializable(typeof(ReadingListResult))]
 [JsonSerializable(typeof(ReadingListChange))]
+[JsonSerializable(typeof(TopicListsResult))]
+[JsonSerializable(typeof(TopicListSummary))]
 [JsonSerializable(typeof(LinksResult))]
 [JsonSerializable(typeof(LinkOutcome))]
 [JsonSerializable(typeof(TagTree))]

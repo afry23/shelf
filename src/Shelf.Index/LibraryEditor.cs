@@ -75,6 +75,17 @@ public static class LibraryEditor
             throw new LibraryEditException("cannot merge a work into itself");
         }
 
+        // Read before anything is moved: a damaged file stops the merge while nothing is changed (F-LST-5).
+        TopicLists lists;
+        try
+        {
+            lists = TopicLists.Load(root);
+        }
+        catch (TopicListException e)
+        {
+            throw new LibraryEditException(e.Message);
+        }
+
         var targetPath = SidecarPath(root, target);
         var sourcePath = SidecarPath(root, source);
         var t = SidecarStore.Read(targetPath);
@@ -170,6 +181,18 @@ public static class LibraryEditor
 
         LibraryAnnotations.Carry(root, source, target, renames);
         LibraryReferences.CarryOnMerge(root, source, target);
+        if (lists.Replace(source.Id, target.Id))
+        {
+            try
+            {
+                lists.Save(root);
+            }
+            catch (TopicListException e)
+            {
+                throw new LibraryEditException(e.Message);
+            }
+        }
+
         File.Delete(sourcePath);
         var leftover = RemoveFolderIfEmpty(root, sourceDirectory) ? null : source.Directory;
 

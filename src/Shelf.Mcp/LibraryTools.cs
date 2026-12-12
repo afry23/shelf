@@ -71,7 +71,25 @@ internal sealed class LibraryTools(LibraryService service)
         Run(() => service.SuggestTags(id, limit));
 
     [Description("The reading list: the works (books, papers, articles) a person wants to read next, the one put on first at the top. A work leaves the list by itself when it is marked as read.")]
-    public ReadingListResult GetReadingList() => Run(() => service.ReadingList());
+    public ReadingListResult GetReadingList([Description("The ID or name of a topic list (see get_reading_lists); leave it out for the general reading list")] string? list = null) =>
+        Run(() => list is null ? service.ReadingList() : service.ReadingList(list));
+
+    [Description("The topic lists: reading lists for a subject such as 'Go programming', each with the number of works and how many of them are read.")]
+    public TopicListsResult GetReadingLists() => Run(() => service.ListTopicLists());
+
+    [Description("Create an empty topic list. The name is unique, case does not count, and at most 60 characters.")]
+    public TopicListSummary CreateReadingList([Description("The name of the list")] string name) => Run(() => service.CreateTopicList(name));
+
+    [Description("Put a work of a topic list at another place in the reading order.")]
+    public ReadingListResult ReorderReadingList(
+        [Description("The ID or name of the topic list")] string list,
+        [Description("The ID of a work on it, or the start of it")] string id,
+        [Description("The new place, 1 is the first; a number beyond the end is the end")] int position) =>
+        Run(() =>
+        {
+            service.MoveInTopicList(list, id, position);
+            return service.ReadingList(list);
+        });
 
     [Description("The works a person linked with a given work by hand (same topic, a sequel, a rebuttal), each with the note the person wrote on this side. Different from similar_books, which is computed. Nothing is changed.")]
     public LinksResult GetLinks([Description("The ID of a work, or the start of it")] string id) => Run(() => service.GetLinks(id));
@@ -90,13 +108,17 @@ internal sealed class LibraryTools(LibraryService service)
         [Description("The ID of the linked work, or the start of it")] string other) =>
         Run(() => service.UnlinkWorks(id, other));
 
-    [Description("Put a work on the reading list. A work that is on it already stays as it is (changed is false). A work that is read already is refused. Can be undone with remove_from_reading_list.")]
-    public ReadingListChange AddToReadingList([Description("The ID of a work, or the start of it")] string id) =>
-        Run(() => service.AddToReadingList(id));
+    [Description("Put a work on the reading list, or at the end of a topic list. A work that is on it already stays as it is (changed is false). The general reading list refuses a work that is read already; a topic list takes it. Can be undone with remove_from_reading_list.")]
+    public ReadingListChange AddToReadingList(
+        [Description("The ID of a work, or the start of it")] string id,
+        [Description("The ID or name of a topic list; leave it out for the general reading list")] string? list = null) =>
+        Run(() => list is null ? service.AddToReadingList(id) : service.ChangeTopicList(id, list, add: true));
 
-    [Description("Take a work off the reading list. A work that is not on it stays as it is (changed is false).")]
-    public ReadingListChange RemoveFromReadingList([Description("The ID of a work, or the start of it")] string id) =>
-        Run(() => service.RemoveFromReadingList(id));
+    [Description("Take a work off the reading list or off a topic list. A work that is not on it stays as it is (changed is false).")]
+    public ReadingListChange RemoveFromReadingList(
+        [Description("The ID of a work, or the start of it")] string id,
+        [Description("The ID or name of a topic list; leave it out for the general reading list")] string? list = null) =>
+        Run(() => list is null ? service.RemoveFromReadingList(id) : service.ChangeTopicList(id, list, add: false));
 
     [Description("Add tags to a work. A tag is free text; '/' makes a hierarchy such as 'architektur/ddd'. Tags the work has are left as they are. The change can be undone with 'shelf undo'.")]
     public TagChange AddTags(

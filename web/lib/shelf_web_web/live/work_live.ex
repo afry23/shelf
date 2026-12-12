@@ -41,6 +41,7 @@ defmodule ShelfWebWeb.WorkLive do
        save_error: nil,
        offered: [],
        known_tags: [],
+       topic_lists: [],
        tab: nil,
        similar: [],
        links: [],
@@ -94,6 +95,7 @@ defmodule ShelfWebWeb.WorkLive do
           page_title: book["title"],
           offered: offered_tags(id, book),
           known_tags: known_tags(),
+          topic_lists: topic_lists(),
           similar: similar_books(id),
           links: links(id),
           note_names: Map.new(book["files"], &{&1["id"], &1["name"]})
@@ -122,6 +124,15 @@ defmodule ShelfWebWeb.WorkLive do
         assign(socket, action_error: message)
     end
   end
+
+  defp topic_lists do
+    case Rpc.call("lists.list", %{}) do
+      {:ok, %{"lists" => lists}} -> lists
+      _ -> []
+    end
+  end
+
+  defp on_list?(book, list), do: Enum.any?(book["lists"] || [], &(&1["id"] == list["id"]))
 
   defp similar_books(id) do
     case Rpc.call("works.similar", %{"id" => id, "limit" => 6}) do
@@ -187,6 +198,27 @@ defmodule ShelfWebWeb.WorkLive do
     book = socket.assigns.book
     method = if book["readingListAt"], do: "readingList.remove", else: "readingList.add"
     {:noreply, act(socket, method, %{"id" => book["id"]})}
+  end
+
+  def handle_event("toggle_list", %{"list" => list}, socket) do
+    book = socket.assigns.book
+
+    method =
+      if on_list?(book, %{"id" => list}), do: "lists.remove", else: "lists.add"
+
+    {:noreply, act(socket, method, %{"list" => list, "ids" => [book["id"]]})}
+  end
+
+  def handle_event("new_list", %{"name" => name}, socket) do
+    case Rpc.call("lists.create", %{"name" => String.trim(name)}) do
+      {:ok, list} ->
+        params = %{"list" => list["id"], "ids" => [socket.assigns.book["id"]]}
+        socket = act(socket, "lists.add", params)
+        {:noreply, assign(socket, topic_lists: topic_lists())}
+
+      {:error, {_, message}} ->
+        {:noreply, assign(socket, action_error: message)}
+    end
   end
 
   def handle_event("add_tag", %{"tag" => tag}, socket) do
@@ -729,7 +761,7 @@ defmodule ShelfWebWeb.WorkLive do
     <Layouts.app flash={@flash}>
       <div class="grid gap-8 md:grid-cols-[13rem_minmax(0,1fr)]">
         <aside class="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-x-4 gap-y-3 md:block md:space-y-3">
-          <div class="row-span-4">
+          <div class="row-span-5">
             <.cover book={@book} />
           </div>
           <div :if={@read_file}>
@@ -769,6 +801,32 @@ defmodule ShelfWebWeb.WorkLive do
           >
             {if @book["readingListAt"], do: "On the reading list", else: "Add to reading list"}
           </button>
+          <fieldset class="space-y-1">
+            <legend class="text-sm font-semibold">Topic lists</legend>
+            <label :for={list <- @topic_lists} class="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                class="checkbox checkbox-sm"
+                phx-click="toggle_list"
+                phx-value-list={list["id"]}
+                checked={on_list?(@book, list)}
+                aria-label={"List #{list["name"]}"}
+              />
+              <a href={"/reading-list/#{list["id"]}"} class="link">{list["name"]}</a>
+            </label>
+            <form id="work-new-list" phx-submit="new_list" class="flex gap-1">
+              <input
+                type="text"
+                name="name"
+                maxlength="60"
+                required
+                placeholder="New list"
+                aria-label="Name of the new list"
+                class="input input-bordered input-sm min-w-0 flex-1"
+              />
+              <button type="submit" class="btn btn-sm" aria-label="Create list">Add</button>
+            </form>
+          </fieldset>
           <div role="group" aria-label="Rating" class="rating-stars flex gap-0.5">
             <button
               :for={stars <- 1..5}

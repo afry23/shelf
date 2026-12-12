@@ -43,6 +43,8 @@ defmodule ShelfWebWeb.LibraryLive do
        selected: MapSet.new(),
        bulk: nil,
        bulk_error: nil,
+       topic_lists: [],
+       topic_error: nil,
        notice: nil,
        saved: [],
        saved_error: nil,
@@ -249,13 +251,39 @@ defmodule ShelfWebWeb.LibraryLive do
   # -- selection and bulk edit
 
   def handle_event("select_mode", _params, socket) do
+    selecting = not socket.assigns.select_mode
+
     {:noreply,
      assign(socket,
-       select_mode: not socket.assigns.select_mode,
+       select_mode: selecting,
+       topic_lists: if(selecting, do: topic_lists(), else: []),
+       topic_error: nil,
        selected: MapSet.new(),
        bulk: nil,
        bulk_error: nil
      )}
+  end
+
+  def handle_event("add_to_list", %{"list" => list}, socket) do
+    ids = Enum.sort(socket.assigns.selected)
+
+    case ids != [] && Rpc.call("lists.add", %{"list" => list, "ids" => ids}) do
+      false ->
+        {:noreply, socket}
+
+      {:ok, done} ->
+        {:noreply,
+         assign(socket,
+           notice: "Added #{plural(done["changed"], "book", "books")} to #{done["name"]}.",
+           select_mode: false,
+           selected: MapSet.new(),
+           bulk: nil,
+           topic_error: nil
+         )}
+
+      {:error, {kind, message}} ->
+        {:noreply, assign(socket, topic_error: error_text(kind, message))}
+    end
   end
 
   def handle_event("pick", %{"id" => id}, socket) do
@@ -530,6 +558,13 @@ defmodule ShelfWebWeb.LibraryLive do
   end
 
   # The change that the form describes, for the ticked works; the empty fields change nothing.
+  defp topic_lists do
+    case Rpc.call("lists.list", %{}) do
+      {:ok, %{"lists" => lists}} -> lists
+      _ -> []
+    end
+  end
+
   defp bulk_params(selected, form, apply) do
     set =
       for field <- ~w(readStatus language publisher year),
@@ -728,7 +763,27 @@ defmodule ShelfWebWeb.LibraryLive do
           >
             Edit selection
           </button>
+          <form
+            :if={@topic_lists != []}
+            id="add-to-list"
+            phx-submit="add_to_list"
+            class="flex items-center gap-2"
+          >
+            <select name="list" aria-label="Topic list" class="select select-bordered select-sm">
+              <option :for={list <- @topic_lists} value={list["id"]}>{list["name"]}</option>
+            </select>
+            <button
+              type="submit"
+              class="btn btn-sm"
+              disabled={MapSet.size(@selected) == 0}
+              aria-label="Add to list"
+            >
+              Add to list
+            </button>
+          </form>
+          <a :if={@topic_lists == []} href="/reading-list" class="link text-sm">Make a topic list</a>
         </div>
+        <p :if={@topic_error} role="alert" class="alert alert-error">{@topic_error}</p>
 
         <section :if={@dialog == "new"} aria-label="New work" class="panel space-y-5 p-5 sm:p-6">
           <header class="space-y-1">

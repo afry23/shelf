@@ -231,7 +231,8 @@ public sealed record ReadingListChange(
     string Title,
     bool OnReadingList,
     bool Changed,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ReadingListAt);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ReadingListAt,
+    string? List = null);
 
 /// <summary>A work on the reading list.</summary>
 public sealed record ReadingListItem(
@@ -243,8 +244,21 @@ public sealed record ReadingListItem(
     string ReadStatus,
     string ReadingListAt);
 
-/// <summary>The reading list, the work put on it first at the top (F-RLS-6).</summary>
-public sealed record ReadingListResult(int Total, ReadingListItem[] Works);
+/// <summary>The reading list, the work put on it first at the top (F-RLS-6), or a topic list in its order (F-LST-8).</summary>
+/// <param name="List">The name of the topic list; null for the general reading list.</param>
+/// <param name="Read">How many works of a topic list are read.</param>
+public sealed record ReadingListResult(int Total, ReadingListItem[] Works, string? List = null, int? Read = null);
+
+/// <summary>A topic list with its progress (F-LST-4).</summary>
+public sealed record TopicListSummary(string Id, string Name, int Total, int Read);
+
+public sealed record TopicListsResult(int Total, TopicListSummary[] Lists);
+
+/// <param name="Changed">How many works were put on the list or taken off.</param>
+public sealed record TopicListChange(string Id, string Name, int Total, int Read, int Changed);
+
+/// <summary>A topic list a work is on.</summary>
+public sealed record TopicListRef(string Id, string Name);
 
 public sealed record PassageText(string Id, string File, string Location, string Where, string Text, int Offset, int TotalChars, bool Truncated);
 

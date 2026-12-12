@@ -5,15 +5,16 @@ using Shelf.Index;
 
 namespace Shelf.Cli.Commands;
 
-/// <summary><c>shelf readlist add|rm|show</c> (F-RLS-1 to F-RLS-3).</summary>
+/// <summary><c>shelf readlist add|rm|show|lists|create|rename|delete|move</c> (F-RLS-1 to F-RLS-3, F-LST-6).</summary>
 internal static class ReadingListCommand
 {
     public static Command Create(Option<bool> json, TextWriter stdout, TextWriter stderr, CliEnvironment environment)
     {
-        var command = new Command("readlist", "Manage the reading list: add, rm, show");
+        var command = new Command("readlist", "Manage the reading list and the topic lists: add, rm, show, lists, create, rename, delete, move");
         command.Subcommands.Add(Change("add", "Put works (books, papers, articles) on the reading list", json, stdout, stderr, environment, add: true));
         command.Subcommands.Add(Change("rm", "Take works off the reading list", json, stdout, stderr, environment, add: false));
         command.Subcommands.Add(Show(json, stdout, stderr, environment));
+        TopicListCommands.AddTo(command, json, stdout, stderr, environment);
         return command;
     }
 
@@ -25,12 +26,19 @@ internal static class ReadingListCommand
             Arity = ArgumentArity.OneOrMore,
         };
         var library = LibraryContext.CreateOption();
+        var list = TopicListCommands.ListOption();
         var command = new Command(name, description);
         command.Arguments.Add(works);
+        command.Options.Add(list);
         command.Options.Add(library);
         command.SetAction(parseResult =>
         {
             var context = LibraryContext.Open(parseResult.GetValue(library), environment, stderr);
+            if (parseResult.GetValue(list) is { } topic)
+            {
+                return TopicListCommands.Change(context, environment, topic, parseResult.GetRequiredValue(works), add, parseResult.GetValue(json), stdout, stderr);
+            }
+
             var done = new List<(LibraryWork Work, bool Changed, WorkSidecar Sidecar)>();
             var failed = false;
             foreach (var reference in parseResult.GetRequiredValue(works))
@@ -91,11 +99,18 @@ internal static class ReadingListCommand
     private static Command Show(Option<bool> json, TextWriter stdout, TextWriter stderr, CliEnvironment environment)
     {
         var library = LibraryContext.CreateOption();
-        var command = new Command("show", "Show the reading list, the work put on first at the top");
+        var list = TopicListCommands.ListOption();
+        var command = new Command("show", "Show the reading list, the work put on first at the top, or a topic list in its order");
+        command.Options.Add(list);
         command.Options.Add(library);
         command.SetAction(parseResult =>
         {
             var context = LibraryContext.Open(parseResult.GetValue(library), environment, stderr);
+            if (parseResult.GetValue(list) is { } topic)
+            {
+                return TopicListCommands.Show(context, topic, parseResult.GetValue(json), stdout, stderr);
+            }
+
             using var connection = IndexDatabase.OpenRead(IndexDatabase.PathFor(context.Root));
             var page = LibraryBrowse.Browse(connection, QueryParser.Parse("readinglist:yes"), new BrowseOptions(WorkSort.ReadingList, false, 0, BrowseOptions.MaxLimit));
 
