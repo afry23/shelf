@@ -286,6 +286,43 @@ defmodule Works do
     end
   end
 
+  # A work that is only online has an address instead of a file (F-GRP-11).
+  def call(id, "works.create", %{"url" => url} = params, fixtures) do
+    works = store(fixtures)
+
+    cond do
+      Map.has_key?(params, "path") ->
+        error(id, "Invalid", "give a path or a url, not both")
+
+      not String.starts_with?(url, ["http://", "https://"]) ->
+        error(id, "Invalid", "#{url} is not a web address (http or https)")
+
+      is_nil(params["title"]) ->
+        error(id, "Invalid", "a work without a file needs a title")
+
+      true ->
+        wid = "NEW-" <> Path.basename(URI.parse(url).path || "online")
+
+        new = %{
+          "id" => wid,
+          "title" => params["title"],
+          "authors" => params["authors"] || ["Unknown Author"],
+          "year" => params["year"],
+          "kind" => params["kind"],
+          "tags" => [],
+          "readStatus" => "unread",
+          "hasCover" => false,
+          "toc" => [],
+          "files" => [],
+          "readFile" => nil,
+          "sourceUrl" => url
+        }
+
+        Process.put(:works, Map.put(works, wid, new))
+        ok(id, %{"work" => wid, "url" => url, "folder" => "Books/" <> wid})
+    end
+  end
+
   def call(id, "works.create", %{"path" => path} = params, fixtures) do
     works = store(fixtures)
 

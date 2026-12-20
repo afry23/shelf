@@ -885,6 +885,16 @@ defmodule ShelfWebWeb.WorkLive do
               {resume_text(@read_file["progress"]["locator"])}
             </p>
           </div>
+          <a
+            :if={@book["sourceUrl"]}
+            href={@book["sourceUrl"]}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Open online"
+            class={["btn w-full", (@read_file && "btn-sm") || "btn-primary"]}
+          >
+            Open online
+          </a>
           <button
             :if={@sendable != []}
             type="button"

@@ -35,7 +35,7 @@ Feature: New works from the library page
     And I opened "/library"
     When I click the "New work" button
     And I create the work
-    Then an alert says "Choose a file first."
+    Then an alert says "Choose a file or give a web address."
 
   Scenario Outline: The chosen file is shown with its size and can be removed
     Given the app has no token
@@ -48,7 +48,7 @@ Feature: New works from the library page
     And the page shows the text "<size>"
     When I click the "Remove <name>" button
     And I create the work
-    Then an alert says "Choose a file first."
+    Then an alert says "Choose a file or give a web address."
 
     Examples:
       | name      | content     | size |

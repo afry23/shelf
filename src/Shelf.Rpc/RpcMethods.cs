@@ -121,11 +121,23 @@ internal sealed class RpcMethods
         // An upload is a path on disk: the web app has the temp file already, and it keeps and deletes it itself.
         t["works.create"] = (s, p, _) =>
         {
-            using var file = ReceivedFile.FromPath(p.RequiredText("path"));
             var values = new WorkValues(
                 p.Text("title") is { Length: > 0 } title ? title : null,
                 p.TextArray("authors")?.Where(a => !string.IsNullOrWhiteSpace(a)).ToArray() is { Length: > 0 } authors ? authors : null,
                 p.Whole("year"));
+
+            // A work that is only online has an address instead of a file (F-GRP-11).
+            if (p.Text("url") is { Length: > 0 } url)
+            {
+                if (p.Text("path") is { Length: > 0 })
+                {
+                    throw new LibraryException("give a path or a url, not both");
+                }
+
+                return To(s.CreateOnlineWork(url, values, p.Text("kind")), json.CreateOnlineWorkOutcome);
+            }
+
+            using var file = ReceivedFile.FromPath(p.RequiredText("path"));
             return To(s.CreateWork(file, values, p.Text("kind")), json.CreateWorkOutcome);
         };
         t["works.addFile"] = (s, p, _) =>
@@ -320,7 +332,8 @@ internal sealed class RpcMethods
             service.HasCover(b.Id),
             [.. b.Files.Select(f => new WorkFile(FileIds.Make(b.Id, f.Name), f.Name, f.Format, f.SizeBytes, f.Pages, f.Progress, f.Role))],
             service.PreferredFile(b.Files) is { } preferred ? FileIds.Make(b.Id, preferred) : null,
-            b.Toc);
+            b.Toc,
+            b.SourceUrl);
 
     private static DuplicateList DuplicateGroups(LibraryService service)
     {

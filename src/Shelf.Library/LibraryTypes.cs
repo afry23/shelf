@@ -246,7 +246,8 @@ public sealed record BookDetails(
     bool OnReadingList,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ReadingListAt,
     BookFile[] Files,
-    TocItem[] Toc);
+    TocItem[] Toc,
+    string? SourceUrl = null);
 
 /// <summary>What putting a work on the reading list or taking it off did. <paramref name="Changed"/> is false when the work was in that state already (F-RLS-1).</summary>
 /// <param name="ReadingListAt">When the work was put on the list, <c>yyyy-MM-ddTHH:mm:ssZ</c>; null when it is not on the list.</param>
@@ -492,6 +493,9 @@ public sealed record AddFileOutcome(string Work, string File, string? Replaced);
 
 /// <summary>A work made by hand from a file (F-GRP-9): its ID, the file name and the folder (relative to the library).</summary>
 public sealed record CreateWorkOutcome(string Work, string File, string Folder);
+
+/// <summary>What <see cref="LibraryService.CreateOnlineWork"/> made: a work with an address and no file (F-GRP-11).</summary>
+public sealed record CreateOnlineWorkOutcome(string Work, string Url, string Folder);
 
 /// <summary>A paper loaded from the internet by its DOI or arXiv ID (F-PAP-8): the work, its title, the file name, the folder, the source that knew it, and what went wrong on the way.</summary>
 public sealed record FetchPaperOutcome(string Work, string Title, string File, string Folder, string Source, string[] Warnings);

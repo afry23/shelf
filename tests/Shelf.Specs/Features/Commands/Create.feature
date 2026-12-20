@@ -60,8 +60,3 @@ Feature: Creating a work by hand
       | source              | message                              |
       | incoming/missing.epub | incoming/missing.epub does not exist |
       | incoming            | incoming is not a file               |
-
-  Scenario: The file argument is needed
-    When I run shelf with arguments "create --library library"
-    Then the exit code is 2
-    And standard error contains "Required argument missing"

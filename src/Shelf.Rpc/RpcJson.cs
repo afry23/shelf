@@ -35,6 +35,7 @@ public sealed record StatusResponse(int Protocol, string Version, int Works, int
 [JsonSerializable(typeof(MoveFileOutcome))]
 [JsonSerializable(typeof(AddFileOutcome))]
 [JsonSerializable(typeof(CreateWorkOutcome))]
+[JsonSerializable(typeof(CreateOnlineWorkOutcome))]
 [JsonSerializable(typeof(LinksResult))]
 [JsonSerializable(typeof(LinkOutcome))]
 [JsonSerializable(typeof(FetchPaperOutcome))]

@@ -88,6 +88,24 @@ public sealed partial class LibraryService
         }
     }
 
+    /// <summary>Makes a work that has no file, only an address (F-GRP-11), as <c>shelf create --url</c> does. It can be undone with <c>shelf undo</c>.</summary>
+    /// <exception cref="LibraryException">Conflict: the address is in the library already.</exception>
+    public CreateOnlineWorkOutcome CreateOnlineWork(string url, WorkValues values, string? kind = null)
+    {
+        lock (_writeGate)
+        {
+            try
+            {
+                var result = LibraryFiles.CreateOnlineWork(root, url, values, WorkKinds.Parse(kind));
+                return new CreateOnlineWorkOutcome(result.Work.ToString(), Shelf.Clip.SourceUrl.Normalize(url) ?? url, result.Folder);
+            }
+            catch (Exception e) when (e is LibraryEditException or SidecarException or JournalException or IndexException)
+            {
+                throw new LibraryException(e.Message, KindOf(e));
+            }
+        }
+    }
+
     /// <summary>
     /// Moves a file to another work, or to a new one (F-GRP-8), as <c>shelf move --yes</c> does. Reading position and notes
     /// go with it; the last file of a work takes the work along. It can be undone with <c>shelf undo</c>.

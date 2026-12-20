@@ -61,7 +61,7 @@ The calls go into `LibraryService`, so a rule of the CLI is a rule of rpc. Resul
 | `works.patch` | `id`, `patch` (a merge patch) | the work |
 | `works.setTags` | `id`, `tags` | `id`, `tags`, `added`, `removed` |
 | `works.bulkEdit` | `ids` and/or `queries`, `set`, `addTags`, `removeTags`, `apply` | `applied`, `matched`, `changed`, `works` |
-| `works.create` | `path`, `title`, `authors`, `year`, `kind` | `work`, `file`, `folder` |
+| `works.create` | `path` or `url` (not both), `title`, `authors`, `year`, `kind` | `work`, `file`, `folder`; with `url`: `work`, `url`, `folder` (F-GRP-11) |
 | `works.addFile` | `id`, `path`, `replace`, `carryNotes`, `role` | `work`, `file`, `replaced` |
 | `works.fetch` | `paper` (DOI or arXiv ID) | the work that was made |
 | `works.delete` | `id` | `work`, `trashed`, `files`, `workRemoved` |
