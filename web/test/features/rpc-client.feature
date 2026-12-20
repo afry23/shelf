@@ -77,3 +77,9 @@ Feature: Talking to shelf rpc
     Then the call returns ok with "total" equal to 0
     When I call "stats.overview"
     Then the call returns ok with "total" equal to 0
+
+  @real_shelf @F-REV-2
+  Scenario: The real shelf knows the review methods (runs when SHELF_BINARY names a shelf binary)
+    Given a pool of 1 rpc process on a new library made by the real shelf
+    When I call "reviews.get" with {"id": "01J9Z3K0000000000000000099"}
+    Then the call returns the error not_found

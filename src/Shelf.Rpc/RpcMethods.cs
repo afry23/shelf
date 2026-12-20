@@ -114,6 +114,8 @@ internal sealed class RpcMethods
             var export = s.ExportMarkdown(p.WorkId());
             return new JsonObject { ["fileName"] = export.FileName, ["content"] = export.Content };
         };
+        t["reviews.get"] = (s, p, _) => ReviewAnswer(s.GetReview(p.WorkId()));
+        t["reviews.save"] = (s, p, _) => ReviewAnswer(s.SaveReview(p.WorkId(), p.Text("content") ?? string.Empty));
         t["works.citation"] = (s, p, _) => Citations(s.ExportCitations(null, p.Text("format") ?? "bibtex", p.WorkId()));
 
         // An upload is a path on disk: the web app has the temp file already, and it keeps and deletes it itself.
@@ -236,6 +238,9 @@ internal sealed class RpcMethods
     // ---- results ----
 
     private static JsonNode? To<T>(T value, JsonTypeInfo<T> info) => JsonSerializer.SerializeToNode(value, info);
+
+    private static JsonNode ReviewAnswer(ReviewText review) =>
+        new JsonObject { ["content"] = review.Content, ["updatedAt"] = review.UpdatedAt?.ToString("o", System.Globalization.CultureInfo.InvariantCulture) };
 
     private static JsonNode Citations(CitationsExport export) =>
         new JsonObject

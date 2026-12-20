@@ -244,6 +244,32 @@ defmodule Lists do
   defp ok(id, result), do: %{"id" => id, "result" => result}
 end
 
+defmodule Reviews do
+  # reviews.get / reviews.save over the fixture "reviews" (work ID => Markdown text), written back to the fixtures file
+  # so that a step can see what was saved. An empty text removes the review.
+  @methods ~w(reviews.get reviews.save)
+
+  def handles?(method, fixtures),
+    do: method in @methods and is_map(fixtures["reviews"]) and not is_map_key(fixtures, method)
+
+  def call(id, "reviews.get", %{"id" => work}, fixtures),
+    do: %{
+      "id" => id,
+      "result" => %{"content" => fixtures["reviews"][work] || "", "updatedAt" => nil}
+    }
+
+  def call(id, "reviews.save", %{"id" => work, "content" => content}, fixtures) do
+    reviews =
+      if String.trim(content) == "",
+        do: Map.delete(fixtures["reviews"], work),
+        else: Map.put(fixtures["reviews"], work, content)
+
+    path = System.fetch_env!("FAKE_SHELF_FIXTURES")
+    File.write!(path, JSON.encode!(Map.put(fixtures, "reviews", reviews)))
+    %{"id" => id, "result" => %{"content" => content, "updatedAt" => nil}}
+  end
+end
+
 defmodule Works do
   @methods ~w(works.create works.get works.patch works.setTags readingList.list readingList.add readingList.remove works.links works.link works.unlink works.merge works.delete works.addFile works.convert files.delete files.move files.split)
 
@@ -884,11 +910,17 @@ defmodule Fake do
     params = request["params"] || %{}
     fixtures = fixtures()
 
-    if Notes.handles?(method, fixtures) do
-      IO.puts(encode(Notes.call(id, method, params, fixtures)))
-      loop()
-    else
-      handle_works(id, method, params, fixtures)
+    cond do
+      Notes.handles?(method, fixtures) ->
+        IO.puts(encode(Notes.call(id, method, params, fixtures)))
+        loop()
+
+      Reviews.handles?(method, fixtures) ->
+        IO.puts(encode(Reviews.call(id, method, params, fixtures)))
+        loop()
+
+      true ->
+        handle_works(id, method, params, fixtures)
     end
   end
 

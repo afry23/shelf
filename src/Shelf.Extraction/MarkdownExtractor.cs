@@ -10,6 +10,19 @@ namespace Shelf.Extraction;
 /// </summary>
 internal static partial class MarkdownExtractor
 {
+    /// <summary>The text without a leading YAML front matter (a block between two <c>---</c> lines), which is metadata, not text (F-REV-1).</summary>
+    private static string WithoutFrontMatter(string markdown)
+    {
+        var text = markdown.TrimStart('\uFEFF');
+        if (!text.StartsWith("---\n", StringComparison.Ordinal) && !text.StartsWith("---\r\n", StringComparison.Ordinal))
+        {
+            return markdown;
+        }
+
+        var end = Regex.Match(text[3..], @"\r?\n---[ \t]*(\r?\n|$)");
+        return end.Success ? text[(3 + end.Index + end.Length)..] : markdown;
+    }
+
     public static ExtractedBook Read(string path, bool withText)
     {
         var markdown = File.ReadAllText(path, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: false));
@@ -31,7 +44,7 @@ internal static partial class MarkdownExtractor
             text.Clear();
         }
 
-        foreach (var line in markdown.Split('\n').Select(l => l.TrimEnd('\r')))
+        foreach (var line in WithoutFrontMatter(markdown).Split('\n').Select(l => l.TrimEnd('\r')))
         {
             if (line.StartsWith("```", StringComparison.Ordinal) || line.StartsWith("~~~", StringComparison.Ordinal))
             {

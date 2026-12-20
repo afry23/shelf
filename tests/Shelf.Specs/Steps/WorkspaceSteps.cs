@@ -61,6 +61,9 @@ public sealed class WorkspaceSteps(ConfigSteps workspace)
     [Given("the file {string} has the content {string}")]
     public void GivenTheFileHasTheContent(string name, string content) => WriteFile(name, content);
 
+    [Given("the file {string} has the content:")]
+    public void GivenTheFileHasTheDocContent(string name, string content) => WriteFile(name, content);
+
     [Given("a work folder {string} with the fixture files {string} and the sidecar:")]
     public void GivenAWorkFolderWithFixtures(string folder, string files, string sidecar)
     {

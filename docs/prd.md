@@ -88,7 +88,7 @@ Priority according to MoSCoW: **M** = Must, **S** = Should, **C** = Could.
 |---|---|---|
 | F-LIB-1 | One library = one root folder. Multiple libraries are possible via configuration. | M |
 | F-LIB-2 | Supported formats: EPUB, PDF. | M |
-| F-LIB-3 | Further formats (MOBI, AZW3, CBZ, TXT) are tracked as files but not indexed by content. Markdown is indexed as the text of an article (F-ART-7); a Markdown file outside a work is no book and is not taken in by `import` (without `--article`) or `scan`. A TXT file attached as a notes file is indexed (F-NOTEF-3). | S |
+| F-LIB-3 | Further formats (MOBI, AZW3, CBZ, TXT) are tracked as files but not indexed by content. Markdown is indexed as the text of an article (F-ART-7); a Markdown file outside a work is no book and is not taken in by `import` (without `--article`) or `scan`. A TXT or Markdown file attached as a notes file is indexed (F-NOTEF-3, F-REV-1). | S |
 | F-LIB-4 | The data model separates **Work** and **File**. A work has 1..n files. | M |
 | F-LIB-5 | Each work has a sidecar file `book.json` in the work folder. It is the **source of truth** for metadata, tags, reading progress, and "not a duplicate" markings, and holds the work ID (ULID, generated once, never changed). | M |
 | F-LIB-6 | The SQLite database is exclusively an index and cache. `shelf reindex` rebuilds it completely from the file system and sidecars. | M |
@@ -315,11 +315,11 @@ Besides the reading list, a person keeps any number of lists for topics, such as
 
 ### 6.12 Notes Files
 
-A **notes file** is a PDF or TXT file that belongs to a work but is not a book: typically the notes and highlights a person exported from an e-reader (for example the Kindle notebook as a searchable PDF, or a TXT export). It is a file of the work with the role `notes` (the other files have the role `book`). Its text is searched together with the Markdown notes (F-ANN-5).
+A **notes file** is a PDF, TXT or Markdown file that belongs to a work but is not a book: typically the notes and highlights a person exported from an e-reader (for example the Kindle notebook as a searchable PDF, or a TXT export). It is a file of the work with the role `notes` (the other files have the role `book`). Its text is searched together with the Markdown notes (F-ANN-5).
 
 | ID | Requirement | Prio |
 |---|---|---|
-| F-NOTEF-1 | A notes file is added to an existing work by hand: `shelf add <work> <file> --notes`, and the work details of the web interface (upload, `POST /api/v1/works/{id}/files?role=notes`). Accepted are `.pdf` and `.txt`; any other file is refused with an error. The same SHA-256 as a file already in the library is refused (F-GRP-7). A work can have any number of notes files. | S |
+| F-NOTEF-1 | A notes file is added to an existing work by hand: `shelf add <work> <file> --notes`, and the work details of the web interface (upload, `POST /api/v1/works/{id}/files?role=notes`). Accepted are `.pdf`, `.txt` and `.md` (the review, F-REV-1); any other file is refused with an error. The same SHA-256 as a file already in the library is refused (F-GRP-7). A work can have any number of notes files. | S |
 | F-NOTEF-2 | The role is kept in `book.json` (source of truth; `schema` stays 1) and mirrored in the index; `shelf reindex` restores it. A notes file is no book: it is not counted as a format of the work, is never the preferred format of the reader (F-RDR-5), takes no part in duplicate detection (F-DUP-*) and is not embedded for semantic search. | S |
 | F-NOTEF-3 | The text of a notes file is indexed for full text search: the text layer of a PDF (page locators) and a TXT file (UTF-8 with or without BOM, else Latin-1). A PDF without a text layer, e.g. handwriting, is kept and can be downloaded, but is not searched; it is marked "no text" like any such file (Q7). No OCR. | S |
 | F-NOTEF-4 | A search hit from a notes file says "notes file" with the place (the page of a PDF, the line of a TXT file) and the file name. The usual filters (`author:`, `tag:`, `type:` …) apply to it like to a hit of a book. | S |
@@ -367,6 +367,17 @@ A person reads a PDF on a Kindle, where a fixed page layout is hard to read. she
 | F-CNV-2 | `convert.command` is a template with the placeholders `{input}` and `{output}`; shelf runs it in a temporary folder with a time limit (`convert.timeout`, default 600 s) and removes the folder afterwards. The result must be a valid EPUB (the OPF can be read) with at least one chapter of text, else nothing is added. Without the key the command fails with an error that names `convert.command`; a tool that is not installed or that fails is an error with its message and adds nothing. | C |
 | F-CNV-3 | A PDF without a text layer (marked "no text", Q7) is refused before the tool is called, with a hint that shelf has no OCR. | C |
 | F-CNV-4 | The new EPUB is a file of the work like any other: hashed, indexed (full text, chapter and CFI locators) and readable in the web interface, which also offers "Convert to EPUB" on the work page (REST `POST /api/v1/works/{id}/convert`, body `{"file": …, "replace": …}`; answers `{work, source, file, replaced}`). The status is 400 without a converter, a PDF or a text layer, 404 for an unknown work or file, 409 if the work has an EPUB and `replace` is not set (or the result is identical to it), 502 if the converter fails, runs too long or writes no usable EPUB. The button is shown only for a work with a PDF; the converter runs on the server. The conversion is a file operation and goes through the journal (9.3). | C |
+
+### 6.17 Reviews
+
+A **review** is the Markdown text a person writes about a work. It is the notes file `review.md` of the work (role `notes`, [ADR 0027](adr/0027-reviews.md)), so it moves with the work and is found by the full text search.
+
+| ID | Requirement | Prio |
+|---|---|---|
+| F-REV-1 | A `.md` file is accepted as a notes file (`shelf add <work> <file> --notes`, upload with `?role=notes`). It is indexed as text; a YAML front matter is not part of the searched text. A work has at most one review, the file `review.md`; a `.md` file outside a work is still no book (F-LIB-3). | S |
+| F-REV-2 | `shelf notes review <work>` prints the review; `--set <file>` creates or replaces it from a Markdown file (`-` reads standard input). rpc: `reviews.get` (`id` → `content`, `updatedAt`; empty without a review) and `reviews.save` (`id`, `content`). A replaced review goes to `.shelf/trash/`; `shelf undo` brings it back. An unknown work exits with 1. | S |
+| F-REV-3 | The Markdown text of an empty `content` removes the review (to the trash). | C |
+| F-REV-4 | A search hit in a review is a hit of a notes file (F-NOTEF-4). The Markdown export of a work (F-ANN-7) ends with the section "Review". | S |
 
 ## 7. Interfaces
 
@@ -507,6 +518,7 @@ The web interface is a Phoenix LiveView app in `web/` (ADR 0023). It reads the l
 | F-APP-25 | Send to Kindle: the page of a work sends its EPUB, else its PDF, and the tab Files a chosen one, by e-mail to the Kindle address over the SMTP server of the app's settings (`[kindle]`). Files up to 50 MB; no notes files, MOBI, AZW3 or articles. Without the settings there is no button; half a setup stops the start and names the keys. The server's certificate is checked. | C |
 | F-APP-26 | Dashboard (`/stats`): the counts of F-STA-4 as bar and column charts; authors also by the number of their works (1, 2, 3–5, 6–10, 11 or more). Every bar is a link that adds a filter: the whole dashboard counts the works that pass, they are listed below with pages, and the selection opens in the library. Years zoom from the decade to the year, tags folder by folder. The filters are in the address and are taken off one by one or all at once. | S |
 | F-APP-27 | Upload to Drive: the page of a work copies its preferred book file (EPUB, else PDF, else the first), and the tab Files any file, into a folder of a cloud remote with the person's own `rclone` (`drive.remote`, e.g. `gdrive:Books`). The file keeps its path inside the library; a second upload replaces it. The app holds no cloud credentials. Without the setting there is no button; a value that is no rclone remote stops the start and names the key. | C |
+| F-APP-28 | Review: the page of a work has the tab "Review" with a text field for Markdown and a preview; "Save" stores it through `reviews.save`, an empty text removes it. The preview goes through the scrubber of the app (ADR 0023). | S |
 
 ### 8.2 Views
 

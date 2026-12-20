@@ -591,6 +591,21 @@ Order: 1 → 2 → 3 → 4 → 5 → 6. Slice 7 can start after 3 and run in par
 |---|---|---|
 | Web | a file of a work into a cloud folder with the person's own `rclone` ([ADR 0026](adr/0026-upload-to-drive.md)) | F-APP-27 |
 
+### M31 – Reviews
+
+**Goal:** A person writes a review of a work as a Markdown file.
+
+**Status:** implemented. Slice plan: [m31-reviews](slices/m31-reviews.md); decisions: [ADR 0027](adr/0027-reviews.md).
+
+| Area | Content | PRD |
+|---|---|---|
+| Data model | `.md` as notes file, the review is `review.md` | F-REV-1 |
+| Interfaces | `shelf notes review`, rpc `reviews.get` / `reviews.save` | F-REV-2, F-REV-3 |
+| Search, export | hit of a notes file, section "Review" in the Markdown export | F-REV-4 |
+| Web | tab "Review" with editor and preview | F-APP-28 |
+
+**Exit criteria:** feature files exist for all F-REV requirements and F-APP-28, the complete BDD suites (Reqnroll, Cabbage) are green.
+
 ## 4. Backlog After 1.0
 
 Could items and deferred decisions:

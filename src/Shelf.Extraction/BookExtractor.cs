@@ -14,8 +14,8 @@ public static class BookExtractor
     /// <summary>True for a file that can be a book. A TXT file is read only as a notes file (F-NOTEF-3), so it is not supported here.</summary>
     public static bool IsSupported(string path) => FormatOf(path) is { } format && format != Format.Text;
 
-    /// <summary>True for a file that can be attached to a work as a notes file: a PDF or a TXT file (F-NOTEF-1).</summary>
-    public static bool IsNotesFile(string path) => FormatOf(path) is Format.Pdf or Format.Text;
+    /// <summary>True for a file that can be attached to a work as a notes file: a PDF, a TXT or a Markdown file (F-NOTEF-1, F-REV-1).</summary>
+    public static bool IsNotesFile(string path) => FormatOf(path) is Format.Pdf or Format.Text or Format.Markdown;
 
     /// <summary>True for a Markdown file. Unlike an EPUB or a PDF it is no book by itself: it counts only inside a work (F-ART-9).</summary>
     public static bool IsMarkdown(string path) => FormatOf(path) == Format.Markdown;

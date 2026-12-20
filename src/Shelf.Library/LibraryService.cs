@@ -870,7 +870,8 @@ public sealed partial class LibraryService(string root, ShelfSettings settings, 
         var sidecar = ReadSidecar(work);
         try
         {
-            return new MarkdownExport(WorkExport.FileName(sidecar), WorkExport.Render(sidecar, ReadAnnotations(work)));
+            var markdown = LibraryReviews.WithReview(root, work, WorkExport.Render(sidecar, ReadAnnotations(work)));
+            return new MarkdownExport(WorkExport.FileName(sidecar), markdown);
         }
         catch (InvalidOperationException e)
         {

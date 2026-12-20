@@ -513,3 +513,6 @@ public sealed record LinksResult(string Id, string Title, int Total, LinkItem[] 
 
 /// <summary>What linking two works or unlinking them did. <paramref name="Changed"/> is false when nothing was different afterwards (F-LNK-2).</summary>
 public sealed record LinkOutcome(string Id, string Other, bool Changed);
+
+/// <summary>The review of a work (F-REV-2): Markdown text, empty without a review, and when the file was written.</summary>
+public sealed record ReviewText(string Content, DateTime? UpdatedAt);
