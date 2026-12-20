@@ -8,21 +8,42 @@ internal static class CreateCommand
 {
     public static Command Create(Option<bool> json, TextWriter stdout, TextWriter stderr, CliEnvironment environment)
     {
-        var source = new Argument<string>("file") { Description = "The file of the new work" };
+        var source = new Argument<string?>("file") { Description = "The file of the new work", Arity = ArgumentArity.ZeroOrOne };
+        var url = new Option<string?>("--url") { Description = "The address of a work that is online only and has no file (needs --title)" };
         var values = new WorkValuesOptions();
         var move = new Option<bool>("--move") { Description = "Move the file into the library instead of copying it" };
         var kind = new Option<string?>("--kind") { Description = "Kind of the new work: book, paper or article (default: the file decides)" };
         var library = LibraryContext.CreateOption();
-        var command = new Command("create", "Create a work from a file by hand, without grouping");
+        var command = new Command("create", "Create a work from a file, or from an address when it has no file, by hand, without grouping");
         command.Arguments.Add(source);
         values.AddTo(command);
+        command.Options.Add(url);
         command.Options.Add(move);
         command.Options.Add(kind);
         command.Options.Add(library);
         command.SetAction(parseResult =>
         {
             var context = LibraryContext.Open(parseResult.GetValue(library), environment, stderr);
-            var result = LibraryFiles.CreateWork(context.Root, parseResult.GetRequiredValue(source), values.Read(parseResult), parseResult.GetValue(move), environment.WorkingDirectory, WorkKinds.Parse(parseResult.GetValue(kind)));
+            var file = parseResult.GetValue(source);
+            var address = parseResult.GetValue(url);
+            if (file is null && address is null)
+            {
+                throw new LibraryEditException("give a file or --url");
+            }
+
+            if (file is not null && address is not null)
+            {
+                throw new LibraryEditException("give a file or --url, not both");
+            }
+
+            if (address is not null && parseResult.GetValue(move))
+            {
+                throw new LibraryEditException("--move needs a file");
+            }
+
+            var result = address is not null
+                ? LibraryFiles.CreateOnlineWork(context.Root, address, values.Read(parseResult), WorkKinds.Parse(parseResult.GetValue(kind)))
+                : LibraryFiles.CreateWork(context.Root, file!, values.Read(parseResult), parseResult.GetValue(move), environment.WorkingDirectory, WorkKinds.Parse(parseResult.GetValue(kind)));
 
             CoverReport.Warn(LibraryCovers.FillWorks(context.Root, [result.Work]), stderr);
             if (parseResult.GetValue(json))
@@ -38,7 +59,9 @@ internal static class CreateCommand
             }
             else
             {
-                stdout.WriteLine($"Created {result.Work} from {result.File}");
+                stdout.WriteLine(address is not null
+                    ? $"Created {result.Work} for {Shelf.Clip.SourceUrl.Normalize(address)}"
+                    : $"Created {result.Work} from {result.File}");
             }
 
             return ExitCodes.Success;

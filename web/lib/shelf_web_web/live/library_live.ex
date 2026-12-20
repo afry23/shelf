@@ -374,10 +374,10 @@ defmodule ShelfWebWeb.LibraryLive do
     do: {:noreply, cancel_upload(socket, :file, ref)}
 
   def handle_event("new_change", params, socket),
-    do: {:noreply, assign(socket, new_work: Map.take(params, ~w(title author year kind)))}
+    do: {:noreply, assign(socket, new_work: Map.take(params, ~w(title author year kind url)))}
 
   def handle_event("new_create", params, socket) do
-    values = Map.take(params, ~w(title author year kind))
+    values = Map.take(params, ~w(title author year kind url))
     socket = assign(socket, new_work: values)
 
     results =
@@ -387,7 +387,7 @@ defmodule ShelfWebWeb.LibraryLive do
 
     case results do
       [] ->
-        {:noreply, assign(socket, dialog_error: "Choose a file first.")}
+        create_without_file(socket, values)
 
       [{:ok, %{"work" => id}}] ->
         {:noreply, push_navigate(socket, to: "/works/" <> id)}
@@ -536,18 +536,37 @@ defmodule ShelfWebWeb.LibraryLive do
 
   defp create_work(path, client_name, values) do
     ShelfWeb.Upload.with_copy(path, client_name, fn copy ->
-      args =
-        %{"path" => copy}
-        |> put_text("title", values["title"])
-        |> put_text("kind", values["kind"])
-        |> put_text("year", values["year"])
-        |> put_unless_empty("authors", tag_list(values["author"]) |> Enum.take(1))
-
-      case Rpc.call("works.create", args, timeout: 300_000) do
-        {:ok, out} -> {:ok, out}
-        {:error, {kind, message}} -> {:error, error_text(kind, message)}
-      end
+      call_create(%{"path" => copy}, values)
     end)
+  end
+
+  # A book that is only online has a web address and no file (F-GRP-11).
+  defp create_without_file(socket, values) do
+    case String.trim(values["url"] || "") do
+      "" ->
+        {:noreply, assign(socket, dialog_error: "Choose a file or give a web address.")}
+
+      _ ->
+        case call_create(%{}, values) do
+          {:ok, %{"work" => id}} -> {:noreply, push_navigate(socket, to: "/works/" <> id)}
+          {:error, message} -> {:noreply, assign(socket, dialog_error: message)}
+        end
+    end
+  end
+
+  defp call_create(args, values) do
+    args =
+      args
+      |> put_text("url", values["url"])
+      |> put_text("title", values["title"])
+      |> put_text("kind", values["kind"])
+      |> put_text("year", values["year"])
+      |> put_unless_empty("authors", tag_list(values["author"]) |> Enum.take(1))
+
+    case Rpc.call("works.create", args, timeout: 300_000) do
+      {:ok, out} -> {:ok, out}
+      {:error, {kind, message}} -> {:error, error_text(kind, message)}
+    end
   end
 
   defp put_text(map, key, value) do
@@ -798,6 +817,19 @@ defmodule ShelfWebWeb.LibraryLive do
               label="File of the new work"
               hint="EPUB or PDF; MOBI, AZW3, CBZ, TXT and Markdown work too."
             />
+            <label class="grid gap-1 text-sm">
+              <span class="font-semibold">Web address</span>
+              <span class="opacity-70">
+                For a book that is only online and has no file. Then the title is needed.
+              </span>
+              <input
+                type="url"
+                name="url"
+                value={@new_work["url"]}
+                placeholder="https://"
+                class="input input-bordered w-full"
+              />
+            </label>
             <fieldset class="grid gap-3 sm:grid-cols-[1fr_1fr_8rem]">
               <legend class="mb-2 text-sm">
                 <span class="block font-semibold">Details</span>

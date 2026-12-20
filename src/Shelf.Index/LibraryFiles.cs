@@ -171,6 +171,77 @@ public static class LibraryFiles
         return new CreateResult(id, name, LibraryReindexer.RelativePath(root, folder));
     }
 
+    /// <summary>
+    /// Creates a work that has no file, only an address, for a book that is online only (F-GRP-11). The title is required; without an
+    /// author the author is unknown. <paramref name="kind"/> is a book (the default) or a paper.
+    /// </summary>
+    /// <exception cref="LibraryEditException"/>
+    public static CreateResult CreateOnlineWork(string root, string url, WorkValues values, WorkKind? kind = null)
+    {
+        var address = Shelf.Clip.SourceUrl.Normalize(url)
+            ?? throw new LibraryEditException($"{url} is not a web address (http or https)");
+        if (string.IsNullOrWhiteSpace(values.Title))
+        {
+            throw new LibraryEditException("a work without a file needs a title");
+        }
+
+        if (kind == WorkKind.Article)
+        {
+            throw new LibraryEditException("an article needs a file");
+        }
+
+        using (var connection = IndexDatabase.OpenRead(IndexDatabase.PathFor(root)))
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT 1 FROM works WHERE source_url = $url LIMIT 1";
+            command.Parameters.AddWithValue("$url", address);
+            if (command.ExecuteScalar() is not null)
+            {
+                throw new LibraryEditException($"{address} is already in the library");
+            }
+        }
+
+        var authors = values.Authors is { Count: > 0 } given ? given : [AuthorNames.UnknownAuthor];
+        var now = new DateTimeOffset(DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond * TimeSpan.TicksPerSecond, TimeSpan.Zero);
+        var sidecar = new WorkSidecar
+        {
+            Id = Ulid.New(),
+            Title = values.Title.Trim(),
+            Authors = authors,
+            Year = values.Year,
+            Kind = kind ?? WorkKind.Book,
+            SourceUrl = address,
+            Added = now,
+            Files = [],
+        };
+
+        var folder = FolderNames.FreeFolder(FolderNames.WorkFolder(root, AuthorNames.Parse(sidecar.Authors[0]).SortKey, sidecar.Title, sidecar.Year));
+        using (var connection = IndexDatabase.OpenRead(IndexDatabase.PathFor(root)))
+        {
+            if (LibraryCiteKeys.ForNew(connection, sidecar) is { } citeKey)
+            {
+                sidecar = sidecar with { CiteKey = citeKey };
+            }
+        }
+
+        var journal = FileJournal.Begin(root, "create", undoable: true);
+        try
+        {
+            var sidecarPath = Path.Combine(folder, SidecarStore.FileName);
+            if (journal.Create(sidecarPath, SidecarBytes(sidecar, sidecarPath)) != MoveStatus.Moved)
+            {
+                throw new LibraryEditException($"{SidecarStore.FileName} already exists in {LibraryReindexer.RelativePath(root, folder)}");
+            }
+        }
+        finally
+        {
+            journal.Finish();
+        }
+
+        LibraryEditor.Reconcile(root);
+        return new CreateResult(sidecar.Id, string.Empty, LibraryReindexer.RelativePath(root, folder));
+    }
+
     /// <summary>What moving this file would do; nothing is changed.</summary>
     /// <exception cref="LibraryEditException"/>
     public static FileMoveResult PlanMove(string root, LibraryWork work, string file, LibraryWork? target, string workingDirectory)

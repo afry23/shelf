@@ -126,7 +126,8 @@ public static class SidecarFormat
             }
         }
 
-        if (sidecar.Files.Count == 0)
+        // A work that is only online has no file, but an address (F-GRP-11).
+        if (sidecar.Files.Count == 0 && string.IsNullOrWhiteSpace(sidecar.SourceUrl))
         {
             Fail("files", "at least one file");
         }

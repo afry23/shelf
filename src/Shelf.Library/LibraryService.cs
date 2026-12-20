@@ -1996,7 +1996,8 @@ public sealed partial class LibraryService(string root, ShelfSettings settings, 
             sidecar.ReadingListAt is not null,
             sidecar.ReadingListAt is { } onList ? onList.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture) : null,
             [.. files],
-            [.. toc]);
+            [.. toc],
+            sidecar.SourceUrl);
     }
 
     private static List<TagNode> Build(SortedDictionary<string, HashSet<string>> direct, string prefix)

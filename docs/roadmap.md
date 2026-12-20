@@ -606,6 +606,19 @@ Order: 1 → 2 → 3 → 4 → 5 → 6. Slice 7 can start after 3 and run in par
 
 **Exit criteria:** feature files exist for all F-REV requirements and F-APP-28, the complete BDD suites (Reqnroll, Cabbage) are green.
 
+### M32 – Works without a file
+
+**Goal:** A person keeps a book that is online only (a Manning liveBook) as a work with an address and no file.
+
+**Status:** implemented.
+
+| Area | Content | PRD |
+|---|---|---|
+| Data model, CLI, rpc | `files: []` with a `sourceUrl`; `shelf create --url`, `works.create` with `url` | F-GRP-11 |
+| Web | field "Web address" in "New work", link "Open online" on the work page | F-APP-29 |
+
+**Exit criteria:** feature files exist for F-GRP-11 and F-APP-29, the complete BDD suites (Reqnroll, Cabbage) are green.
+
 ## 4. Backlog After 1.0
 
 Could items and deferred decisions:

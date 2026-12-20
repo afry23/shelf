@@ -122,7 +122,8 @@ public sealed record WorkDetail(
     bool HasCover,
     WorkFile[] Files,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? ReadFile,
-    TocItem[] Toc);
+    TocItem[] Toc,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? SourceUrl = null);
 
 /// <param name="Completeness">How many of the 8 metadata fields the file has; only for different files of one work (null for identical files).</param>
 public sealed record DuplicateFileItem(

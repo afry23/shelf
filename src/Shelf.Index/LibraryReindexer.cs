@@ -169,7 +169,8 @@ public static class LibraryReindexer
                 files.Add(new IndexedFile(entry, RelativePath(root, info.FullName), info.Length, IndexWriter.Mtime(info)));
             }
 
-            if (files.Count > 0)
+            // A work that is only online has no file, but a source URL (F-GRP-11).
+            if (files.Count > 0 || (sidecar.Files.Count == 0 && !string.IsNullOrWhiteSpace(sidecar.SourceUrl)))
             {
                 works.Add(new IndexedWork(sidecar, RelativePath(root, directory), File.GetLastWriteTimeUtc(sidecarPath), files));
             }
