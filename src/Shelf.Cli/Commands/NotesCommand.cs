@@ -3,6 +3,7 @@ using System.Text.Json;
 using Shelf.Core.Model;
 using Shelf.Core.Search;
 using Shelf.Index;
+using Shelf.Organize;
 
 namespace Shelf.Cli.Commands;
 
@@ -11,7 +12,7 @@ internal static class NotesCommand
 {
     public static Command Create(Option<bool> json, TextWriter stdout, TextWriter stderr, CliEnvironment environment)
     {
-        var command = new Command("notes", "Highlights, notes and bookmarks of a work: list, add, bookmark, rm, export, resurface");
+        var command = new Command("notes", "Highlights, notes and bookmarks of a work: list, add, bookmark, rm, export, resurface, files, review");
         command.Subcommands.Add(List(json, stdout, stderr, environment));
         command.Subcommands.Add(Add(json, stdout, stderr, environment));
         command.Subcommands.Add(Bookmark(json, stdout, stderr, environment));
@@ -19,6 +20,7 @@ internal static class NotesCommand
         command.Subcommands.Add(Export(json, stdout, stderr, environment));
         command.Subcommands.Add(Resurface(json, stdout, stderr, environment));
         command.Subcommands.Add(Files(json, stdout, stderr, environment));
+        command.Subcommands.Add(Review(json, stdout, stderr, environment));
         return command;
     }
 
@@ -61,6 +63,70 @@ internal static class NotesCommand
                 {
                     stdout.WriteLine(file.Name);
                 }
+            }
+
+            return ExitCodes.Success;
+        });
+        return command;
+    }
+
+    /// <summary><c>shelf notes review</c>: prints, sets or removes the review of a work, the notes file <c>review.md</c> (F-REV-2).</summary>
+    private static Command Review(Option<bool> json, TextWriter stdout, TextWriter stderr, CliEnvironment environment)
+    {
+        var work = WorkSupport.Argument();
+        var library = LibraryContext.CreateOption();
+        var set = new Option<string?>("--set") { Description = "Create or replace the review from a Markdown file (- reads standard input; an empty text removes it)" };
+        var command = new Command("review", "Print or set the review of a work, a Markdown file in its folder");
+        command.Arguments.Add(work);
+        command.Options.Add(set);
+        command.Options.Add(library);
+        command.SetAction(parseResult =>
+        {
+            var context = LibraryContext.Open(parseResult.GetValue(library), environment, stderr);
+            var found = WorkSupport.Resolve(context, environment, parseResult.GetRequiredValue(work));
+            if (parseResult.GetValue(set) is { } source)
+            {
+                string text;
+                try
+                {
+                    text = source == "-"
+                        ? environment.StandardInput.ReadToEnd()
+                        : File.ReadAllText(Path.GetFullPath(source, environment.WorkingDirectory));
+                }
+                catch (IOException e)
+                {
+                    stderr.WriteLine($"error: {e.Message}");
+                    return ExitCodes.Error;
+                }
+
+                try
+                {
+                    var changed = LibraryReviews.Save(context.Root, found, text);
+                    stdout.WriteLine(changed ? $"Saved the review of {found.Title}" : $"The review of {found.Title} is unchanged");
+                }
+                catch (Exception e) when (e is LibraryEditException or SidecarException or JournalException or IndexException)
+                {
+                    stderr.WriteLine($"error: {e.Message}");
+                    return ExitCodes.Error;
+                }
+
+                return ExitCodes.Success;
+            }
+
+            var review = LibraryReviews.Read(context.Root, found);
+            if (parseResult.GetValue(json))
+            {
+                stdout.WriteLine(JsonOutput.Write(writer =>
+                {
+                    writer.WriteStartObject();
+                    JsonOutput.Property(writer, "work", found.Id.ToString());
+                    JsonOutput.Property(writer, "content", review ?? string.Empty);
+                    writer.WriteEndObject();
+                }));
+            }
+            else if (review is not null)
+            {
+                stdout.Write(review);
             }
 
             return ExitCodes.Success;
@@ -325,7 +391,7 @@ internal static class NotesCommand
             try
             {
                 name = WorkExport.FileName(sidecar);
-                text = WorkExport.Render(sidecar, LibraryAnnotations.List(context.Root, found));
+                text = LibraryReviews.WithReview(context.Root, found, WorkExport.Render(sidecar, LibraryAnnotations.List(context.Root, found)));
             }
             catch (InvalidOperationException e)
             {

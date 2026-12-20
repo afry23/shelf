@@ -79,6 +79,7 @@ The calls go into `LibraryService`, so a rule of the CLI is a rule of rpc. Resul
 | `lists.create`, `lists.rename`, `lists.delete` | `name`; `list`, `name`; `list` | the list with its progress |
 | `lists.add`, `lists.remove` | `list`, `ids` | the list with its progress and `changed` |
 | `lists.move` | `list`, `id`, `position` (from 1) | the list with its `works` |
+| `reviews.get`, `reviews.save` | `id` (a work ID); `content` | `content`, `updatedAt` (the file `review.md` of the work; an empty text removes it, F-REV-2) |
 | `files.resolve` | `id` (a file ID) | `path`, `name`, `format`, `contentType`, `size`, `lastWriteUtc` |
 | `files.resolveAsset` | `id`, `name` | the same, for an image of an article |
 | `files.cover` | `id` (a work ID) | the same, for the cover |

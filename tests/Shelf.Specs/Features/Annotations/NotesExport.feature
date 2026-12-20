@@ -85,3 +85,12 @@ Feature: Export of a work as one Markdown file
       | more        |
       |             |
       | --out export |
+
+  @F-REV-4 @M31
+  Scenario: The export ends with the review
+    Given the file "incoming/mine.md" has the content "A clear book about events."
+    And I have run shelf with arguments "notes review 01J9Z3K0000000000000000002 --set incoming/mine.md --library library"
+    When I run shelf with arguments "notes export 01J9Z3K0000000000000000002 --library library"
+    Then the exit code is 0
+    And standard output contains "## Review"
+    And standard output contains "A clear book about events."

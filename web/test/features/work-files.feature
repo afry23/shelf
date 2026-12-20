@@ -30,7 +30,7 @@ Feature: Files of a work, conversion and details from the internet
     When I click the "Delete kp.pdf" button
     And I click the "Confirm delete file" button
     Then the page shows the text "Moved kp.pdf to the trash."
-    And the tabs are "Description, Contents, Files (1), Links, Manage"
+    And the tabs are "Description, Contents, Files (1), Review, Links, Manage"
 
   Scenario: Deleting the last file takes the book along and opens the library
     Given the app has no token
@@ -51,7 +51,7 @@ Feature: Files of a work, conversion and details from the internet
     And I search a work to move the file to for "event"
     And I click the "Move here Event Sourcing in Practice" button
     Then the page shows the text "Moved kp.pdf to Event Sourcing in Practice."
-    And the tabs are "Description, Contents, Files (1), Links, Manage"
+    And the tabs are "Description, Contents, Files (1), Review, Links, Manage"
 
   Scenario: The last file moves and the page follows it
     Given the app has no token
@@ -89,7 +89,7 @@ Feature: Files of a work, conversion and details from the internet
     When I choose the file "kp-2e.epub" with the content "second edition"
     And I add the file
     Then the page shows the text "Added kp-2e.epub."
-    And the tabs are "Description, Contents, Files (2), Links, Manage"
+    And the tabs are "Description, Contents, Files (2), Review, Links, Manage"
 
   Scenario: A new version replaces the old file
     Given the app has no token
@@ -99,7 +99,7 @@ Feature: Files of a work, conversion and details from the internet
     And I let it replace "kp.epub"
     And I add the file
     Then the page shows the text "Added kp-2e.epub and moved kp.epub to the trash."
-    And the tabs are "Description, Contents, Files (1), Links, Manage"
+    And the tabs are "Description, Contents, Files (1), Review, Links, Manage"
 
   Scenario: Adding without a file says so
     Given the app has no token

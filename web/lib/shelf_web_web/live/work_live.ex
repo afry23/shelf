@@ -67,7 +67,11 @@ defmodule ShelfWebWeb.WorkLive do
        sending: nil,
        drive: false,
        uploading: nil,
-       sent: nil
+       sent: nil,
+       review: "",
+       review_draft: "",
+       review_done: nil,
+       review_error: nil
      )
      |> allow_upload(:file,
        accept: :any,
@@ -108,6 +112,7 @@ defmodule ShelfWebWeb.WorkLive do
           links: links(id),
           note_names: Map.new(book["files"], &{&1["id"], &1["name"]})
         )
+        |> load_review()
         |> Notes.load({:work, id})
 
       {:error, {:not_found, _}} ->
@@ -116,6 +121,17 @@ defmodule ShelfWebWeb.WorkLive do
       {:error, {_, message}} ->
         assign(socket, book: nil, missing: false, load_error: message)
     end
+  end
+
+  # The review is the file review.md of the work (F-APP-28). A work that shelf cannot answer for has an empty one.
+  defp load_review(socket) do
+    text =
+      case Rpc.call("reviews.get", %{"id" => socket.assigns.id}) do
+        {:ok, %{"content" => content}} when is_binary(content) -> content
+        _ -> ""
+      end
+
+    assign(socket, review: text, review_draft: text, review_done: nil, review_error: nil)
   end
 
   defp reload(socket) do
@@ -564,6 +580,25 @@ defmodule ShelfWebWeb.WorkLive do
 
   def handle_event("upload_to_drive", _params, socket), do: {:noreply, socket}
 
+  def handle_event("review_change", %{"review" => text}, socket),
+    do: {:noreply, assign(socket, review_draft: text, review_done: nil, review_error: nil)}
+
+  def handle_event("review_save", %{"review" => text}, socket) do
+    case Rpc.call("reviews.save", %{"id" => socket.assigns.id, "content" => text}) do
+      {:ok, _} ->
+        done = if String.trim(text) == "", do: "Review removed", else: "Review saved"
+
+        {:noreply,
+         socket
+         |> reload()
+         |> assign(review: text, review_draft: text, review_done: done, review_error: nil)}
+
+      {:error, {kind, message}} ->
+        {:noreply,
+         assign(socket, review_error: Format.error_text(kind, message), review_done: nil)}
+    end
+  end
+
   def handle_event("tab", %{"tab" => tab}, socket),
     do: {:noreply, push_patch(socket, to: "/works/#{socket.assigns.id}?tab=#{tab}")}
 
@@ -759,6 +794,7 @@ defmodule ShelfWebWeb.WorkLive do
       {"files", "Files (#{length(book["files"])})"},
       if(notes != [], do: {"notes", "Highlights and notes (#{length(notes)})"}),
       if(similar != [], do: {"similar", "Similar books (#{length(similar)})"}),
+      {"review", "Review"},
       {"links", if(links == [], do: "Links", else: "Links (#{length(links)})")},
       {"manage", "Manage"}
     ]
@@ -1173,6 +1209,39 @@ defmodule ShelfWebWeb.WorkLive do
                   </li>
                 </ol>
               </nav>
+
+              <div :if={@active == "review"} class="space-y-3">
+                <p :if={@review_done} role="status" class="alert">{@review_done}</p>
+                <p :if={@review_error} role="alert" class="alert alert-error">{@review_error}</p>
+                <div class="grid gap-4 md:grid-cols-2">
+                  <form
+                    id="review-form"
+                    phx-change="review_change"
+                    phx-submit="review_save"
+                    class="space-y-2"
+                  >
+                    <label for="review-text" class="font-medium">Review (Markdown)</label>
+                    <textarea
+                      id="review-text"
+                      name="review"
+                      rows="16"
+                      class="textarea textarea-bordered w-full font-mono"
+                      phx-debounce="300"
+                    >{@review_draft}</textarea>
+                    <button
+                      type="submit"
+                      aria-label="Save review"
+                      class="btn btn-primary btn-sm"
+                    >Save</button>
+                  </form>
+                  <div>
+                    <h3 class="font-medium">Preview</h3>
+                    <div id="review-preview" class="prose max-w-none">
+                      {ShelfWeb.Markdown.note(@review_draft)}
+                    </div>
+                  </div>
+                </div>
+              </div>
 
               <div :if={@active == "files"} class="space-y-5">
                 <p :if={@files_done} role="status" class="alert">{@files_done}</p>

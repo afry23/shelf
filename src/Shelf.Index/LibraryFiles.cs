@@ -11,8 +11,9 @@ namespace Shelf.Index;
 /// <param name="Move">The source file is deleted after it was copied into the library.</param>
 /// <param name="Replace">A file of the work (name or path) that the new file replaces; it goes to the trash.</param>
 /// <param name="CarryNotes">Reading position and notes of the replaced file go to the new file.</param>
+/// <param name="KeepName">With <c>Replace</c>: the new file takes the name of the replaced one (the review, F-REV-2).</param>
 /// <param name="Notes">The file is a notes file (F-NOTEF-1): a PDF or TXT file with the role <see cref="FileRole.Notes"/>.</param>
-public sealed record AddOptions(bool Move = false, string? Replace = null, bool CarryNotes = false, bool Notes = false);
+public sealed record AddOptions(bool Move = false, string? Replace = null, bool CarryNotes = false, bool Notes = false, bool KeepName = false);
 
 /// <summary>What <see cref="LibraryFiles.AddFile"/> did.</summary>
 public sealed record AddResult(Ulid Work, string File, string? Replaced);
@@ -50,10 +51,16 @@ public static class LibraryFiles
 
         var fullSource = CheckSource(root, source, workingDirectory, options.Notes);
         var directory = Path.Combine(root, work.Directory);
-        var name = FolderNames.UniqueFileName(directory, Path.GetFileName(fullSource));
+        var keep = options.KeepName && replaced is not null;
+        var name = keep ? replaced!.Name : FolderNames.UniqueFileName(directory, Path.GetFileName(fullSource));
         var journal = FileJournal.Begin(root, "add", undoable: true);
         try
         {
+            if (keep)
+            {
+                journal.Trash(Path.Combine(directory, replaced!.Name)); // the name is free for the new file
+            }
+
             Place(journal, Path.Combine(directory, name), fullSource);
             var files = sidecar.Files.Where(f => f.Name != replaced?.Name).ToList();
             files.Add(new SidecarFile(name, options.CarryNotes ? replaced?.Progress : null, options.Notes ? FileRole.Notes : FileRole.Book));
@@ -68,7 +75,11 @@ public static class LibraryFiles
             journal.Replace(sidecarPath, SidecarBytes(updated, sidecarPath));
             if (replaced is not null)
             {
-                journal.Trash(Path.Combine(directory, replaced.Name));
+                if (!keep)
+                {
+                    journal.Trash(Path.Combine(directory, replaced.Name));
+                }
+
                 if (options.CarryNotes)
                 {
                     CarryNotes(root, journal, work, work, new Dictionary<string, string> { [replaced.Name] = name });
@@ -303,7 +314,7 @@ public static class LibraryFiles
         if (notes ? !BookExtractor.IsNotesFile(full) : !BookExtractor.IsSupported(full))
         {
             throw new LibraryEditException(notes
-                ? $"{source} is not a notes file: only PDF and TXT files can be added with --notes"
+                ? $"{source} is not a notes file: only PDF, TXT and Markdown files can be added with --notes"
                 : $"{source} is not a supported format");
         }
 

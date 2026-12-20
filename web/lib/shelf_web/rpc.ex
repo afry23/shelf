@@ -39,7 +39,7 @@ defmodule ShelfWeb.Rpc do
   @writes ~w(works.patch works.setTags works.bulkEdit works.delete works.merge works.link works.unlink
     works.referencesFetch works.enrichApply works.convert works.fetch works.create works.addFile
     readingList.add readingList.remove files.delete files.split files.move
-    annotations.add annotations.update annotations.delete
+    annotations.add annotations.update annotations.delete reviews.save
     duplicates.keep duplicates.trash duplicates.ignore duplicates.ignoreProbable
     tags.rename tags.merge tags.delete lists.create lists.rename lists.delete lists.add lists.remove lists.move
     savedSearches.save savedSearches.remove review.accept review.dismiss

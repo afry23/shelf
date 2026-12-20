@@ -58,14 +58,14 @@ Feature: Links, similar books and managing a work
     And the sample works
     And shelf finds the similar book "Event Sourcing in Practice" for the work "01J9Z3K0000000000000000001"
     When I open "/works/01J9Z3K0000000000000000001?tab=similar"
-    Then the tabs are "Description, Contents, Files (1), Similar books (1), Links, Manage"
+    Then the tabs are "Description, Contents, Files (1), Similar books (1), Review, Links, Manage"
     And the first item of the list "Similar books" is "Event Sourcing in Practice"
 
   Scenario: The tabs of a book with nothing similar
     Given the app has no token
     And the sample works
     When I open "/works/01J9Z3K0000000000000000001"
-    Then the tabs are "Description, Contents, Files (1), Links, Manage"
+    Then the tabs are "Description, Contents, Files (1), Review, Links, Manage"
 
   Scenario: Export and citation links need a cite key
     Given the app has no token
@@ -109,7 +109,7 @@ Feature: Links, similar books and managing a work
     Then the page shows the text "A merge cannot be undone"
     When I click the "Cancel merge" button
     And I click the "Files" tab
-    Then the tabs are "Description, Contents, Files (1), Links, Manage"
+    Then the tabs are "Description, Contents, Files (1), Review, Links, Manage"
 
   Scenario: A merge moves the files of the other work here
     Given the app has no token
@@ -121,7 +121,7 @@ Feature: Links, similar books and managing a work
     And I click the "Confirm merge" button
     Then the page shows the text "Merged Event Sourcing in Practice into this book: 1 file moved"
     When I click the "Files" tab
-    Then the tabs are "Description, Contents, Files (2), Links, Manage"
+    Then the tabs are "Description, Contents, Files (2), Review, Links, Manage"
 
   Scenario: Deleting asks first
     Given the app has no token
