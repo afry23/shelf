@@ -66,7 +66,7 @@ The calls go into `LibraryService`, so a rule of the CLI is a rule of rpc. Resul
 | `works.fetch` | `paper` (DOI or arXiv ID) | the work that was made |
 | `works.delete` | `id` | `work`, `trashed`, `files`, `workRemoved` |
 | `works.merge` | `id`, `from` | `id`, `merged`, `movedFiles` |
-| `works.links`, `works.link`, `works.unlink` | `id`, `other`, `note`, `otherNote` | the links of the work |
+| `works.links`, `works.link`, `works.unlink` | `id`, `other`, `note`, `otherNote`; or `id`, `url`, `note` for a web link | the links and web links of the work |
 | `works.similar`, `works.tagSuggestions` | `id`, `limit` | the works or tags most like it |
 | `works.citeKeySuggest` | `id` | a suggestion |
 | `works.references`, `works.referencesFetch` | `id`, `apply` | the references |

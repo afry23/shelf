@@ -18,7 +18,7 @@ public static class SidecarFormat
     [
         "schema", "id", "title", "subtitle", "authors", "language", "year", "isbn10", "isbn13", "publisher",
         "series", "seriesIndex", "edition", "citeKey", "description", "tags", "rating", "readStatus", "finishedAt", "readingList", "added", "cover",
-        "files", "notDuplicates", "related", "links",
+        "files", "notDuplicates", "related", "links", "webLinks",
         "kind", "doi", "arxivId", "pmid", "venue", "volume", "issue", "pages", "abstract", "keywords",
         "sourceUrl", "site", "published", "captured",
     ];
@@ -178,6 +178,26 @@ public static class SidecarFormat
             if (link.Note is { } note && (note.Length > WorkLink.MaxNoteLength || note.Contains('\n') || note.Contains('\r')))
             {
                 Fail($"links[{i + 1}].note", $"must be one line of at most {WorkLink.MaxNoteLength} characters");
+            }
+        }
+
+        var addresses = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < sidecar.WebLinks.Count; i++)
+        {
+            var link = sidecar.WebLinks[i];
+            if (!WebLink.IsAddress(link.Url))
+            {
+                Fail($"webLinks[{i + 1}].url", "must be an http or https address");
+            }
+
+            if (!addresses.Add(link.Url))
+            {
+                Fail($"webLinks[{i + 1}].url", $"duplicate web link to {link.Url}");
+            }
+
+            if (link.Note is { } note && (note.Length > WorkLink.MaxNoteLength || note.Contains('\n') || note.Contains('\r')))
+            {
+                Fail($"webLinks[{i + 1}].note", $"must be one line of at most {WorkLink.MaxNoteLength} characters");
             }
         }
 
@@ -364,6 +384,20 @@ public static class SidecarFormat
                 w.WriteEndArray();
             }
 
+            if (sidecar.WebLinks.Count > 0)
+            {
+                w.WriteStartArray("webLinks");
+                foreach (var link in sidecar.WebLinks)
+                {
+                    w.WriteStartObject();
+                    w.WriteString("url", link.Url);
+                    Optional(w, "note", link.Note);
+                    w.WriteEndObject();
+                }
+
+                w.WriteEndArray();
+            }
+
             foreach (var (name, value) in sidecar.UnknownFields)
             {
                 w.WritePropertyName(name);
@@ -469,6 +503,7 @@ public static class SidecarFormat
                 NotDuplicates = NotDuplicates(root),
                 Related = Related(root),
                 Links = Links(root),
+                WebLinks = WebLinks(root),
                 UnknownFields = unknown,
             };
         }
@@ -578,6 +613,25 @@ public static class SidecarFormat
 
                 var note = String(item, "note", prefix);
                 links.Add(new WorkLink(work, string.IsNullOrWhiteSpace(note) ? null : note));
+            }
+
+            return links;
+        }
+
+        private List<WebLink> WebLinks(JsonElement root)
+        {
+            var links = new List<WebLink>();
+            foreach (var (item, index) in Items(root, "webLinks", ""))
+            {
+                var prefix = $"webLinks[{index}].";
+                if (item.ValueKind != JsonValueKind.Object)
+                {
+                    throw Fail($"webLinks[{index}]", $"expected object, found {Kind(item)}");
+                }
+
+                var url = String(item, "url", prefix) ?? throw Fail(prefix + "url", "required");
+                var note = String(item, "note", prefix);
+                links.Add(new WebLink(url, string.IsNullOrWhiteSpace(note) ? null : note));
             }
 
             return links;

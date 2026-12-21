@@ -17,9 +17,10 @@ public sealed partial class LibraryService
                 work.Id.ToString(),
                 work.Title,
                 links.Count,
-                [.. links.Select(l => new LinkItem(l.Id.ToString(), l.Title, [.. l.Authors], l.Year, l.Kind, l.Note))]);
+                [.. links.Select(l => new LinkItem(l.Id.ToString(), l.Title, [.. l.Authors], l.Year, l.Kind, l.Note))],
+                [.. LibraryWebLinks.List(root, work).Select(l => new WebLinkItem(l.Url, l.Note))]);
         }
-        catch (IndexException e)
+        catch (Exception e) when (e is IndexException or SidecarException)
         {
             throw new LibraryException(e.Message);
         }
@@ -61,6 +62,45 @@ public sealed partial class LibraryService
             catch (Exception e) when (e is LibraryEditException or SidecarException or IndexException)
             {
                 throw new LibraryException(e.Message, e is LibraryEditException ? LibraryErrorKind.NotFound : LibraryErrorKind.Invalid);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Adds a web link to a work or changes its note (F-LNK-9, F-LNK-10). A note that is null leaves the note as it is, an empty
+    /// one removes it.
+    /// </summary>
+    /// <exception cref="LibraryException">Invalid: no http(s) address, or a note that is not one line of 200 characters. NotFound: no such work.</exception>
+    public LinkOutcome AddWebLink(string id, string url, string? note)
+    {
+        var work = Find(id);
+        lock (_writeGate)
+        {
+            try
+            {
+                return new LinkOutcome(work.Id.ToString(), url, LibraryWebLinks.Add(root, work, url, note).Changed);
+            }
+            catch (Exception e) when (e is LibraryEditException or SidecarException or IndexException)
+            {
+                throw new LibraryException(e.Message);
+            }
+        }
+    }
+
+    /// <summary>Removes a web link from a work (F-LNK-9, F-LNK-10).</summary>
+    /// <exception cref="LibraryException">NotFound: no such work, or the work has no web link with that address.</exception>
+    public LinkOutcome RemoveWebLink(string id, string url)
+    {
+        var work = Find(id);
+        lock (_writeGate)
+        {
+            try
+            {
+                return new LinkOutcome(work.Id.ToString(), url, LibraryWebLinks.Remove(root, work, url).Changed);
+            }
+            catch (Exception e) when (e is LibraryEditException or SidecarException or IndexException)
+            {
+                throw new LibraryException(e.Message, e is LibraryEditException { NotFound: true } ? LibraryErrorKind.NotFound : LibraryErrorKind.Invalid);
             }
         }
     }

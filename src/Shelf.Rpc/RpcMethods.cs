@@ -80,12 +80,16 @@ internal sealed class RpcMethods
         t["works.links"] = (s, p, _) => To(s.GetLinks(p.WorkId()), json.LinksResult);
         t["works.link"] = (s, p, _) =>
         {
-            var outcome = s.LinkWorks(p.WorkId(), p.WorkId("other"), p.Text("note"), p.Text("otherNote"));
+            var outcome = WebLinkUrl(p) is { } url
+                ? s.AddWebLink(p.WorkId(), url, p.Has("otherNote") ? throw new LibraryException(OtherNoteOfWebLink) : p.Text("note"))
+                : s.LinkWorks(p.WorkId(), p.WorkId("other"), p.Text("note"), p.Text("otherNote"));
             return To(s.GetLinks(outcome.Id), json.LinksResult);
         };
         t["works.unlink"] = (s, p, _) =>
         {
-            var outcome = s.UnlinkWorks(p.WorkId(), p.WorkId("other"));
+            var outcome = WebLinkUrl(p) is { } url
+                ? s.RemoveWebLink(p.WorkId(), url)
+                : s.UnlinkWorks(p.WorkId(), p.WorkId("other"));
             return To(s.GetLinks(outcome.Id), json.LinksResult);
         };
         t["works.similar"] = (s, p, _) =>
@@ -250,6 +254,14 @@ internal sealed class RpcMethods
     // ---- results ----
 
     private static JsonNode? To<T>(T value, JsonTypeInfo<T> info) => JsonSerializer.SerializeToNode(value, info);
+
+    private const string OtherNoteOfWebLink = "only a work has the other note; a web link has one note";
+
+    /// <summary>The address of <c>works.link</c> or <c>works.unlink</c> when it is about a web link (F-LNK-10), else null.</summary>
+    private static string? WebLinkUrl(RpcParams p) =>
+        !p.Has("url") ? null
+        : p.Has("other") ? throw new LibraryException("give either other or url, not both")
+        : p.RequiredText("url");
 
     private static JsonNode ReviewAnswer(ReviewText review) =>
         new JsonObject { ["content"] = review.Content, ["updatedAt"] = review.UpdatedAt?.ToString("o", System.Globalization.CultureInfo.InvariantCulture) };
