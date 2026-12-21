@@ -499,8 +499,15 @@ defmodule Works do
       "id" => work["id"],
       "title" => work["title"],
       "total" => length(items),
-      "links" => Enum.sort_by(items, & &1["title"])
+      "links" => Enum.sort_by(items, & &1["title"]),
+      "webLinks" => Map.get(Process.get(:web_links, %{}), work["id"], [])
     }
+  end
+
+  # The web links of a work, in the order they were added (F-LNK-10).
+  defp put_web_links(work, fun) do
+    all = Process.get(:web_links, %{})
+    Process.put(:web_links, Map.put(all, work["id"], fun.(Map.get(all, work["id"], []))))
   end
 
   defp save(works, work), do: Process.put(:works, Map.put(works, work["id"], work))
@@ -508,6 +515,32 @@ defmodule Works do
   defp run(id, "works.get", work, _, _), do: ok(id, work)
 
   defp run(id, "works.links", work, _, works), do: ok(id, links_of(work, works))
+
+  defp run(id, "works.link", work, %{"url" => url} = params, works) do
+    if String.starts_with?(url, ["http://", "https://"]) do
+      note = if params["note"] in [nil, ""], do: nil, else: params["note"]
+
+      put_web_links(work, fn list ->
+        if Enum.any?(list, &(&1["url"] == url)),
+          do:
+            Enum.map(list, fn link ->
+              if link["url"] == url and Map.has_key?(params, "note"),
+                do: %{link | "note" => note},
+                else: link
+            end),
+          else: list ++ [%{"url" => url, "note" => note}]
+      end)
+
+      ok(id, links_of(work, works))
+    else
+      error(id, "Invalid", "#{url} is not a web address (http or https)")
+    end
+  end
+
+  defp run(id, "works.unlink", work, %{"url" => url}, works) do
+    put_web_links(work, fn list -> Enum.reject(list, &(&1["url"] == url)) end)
+    ok(id, links_of(work, works))
+  end
 
   defp run(id, "works.link", work, %{"other" => other} = params, works) do
     if works[other] do

@@ -512,8 +512,14 @@ public sealed record LinkItem(
     string Kind,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Note);
 
-/// <summary>The links a person made from one work (F-LNK-5, F-LNK-6).</summary>
-public sealed record LinksResult(string Id, string Title, int Total, LinkItem[] Links);
+/// <summary>An address that belongs to a work (F-LNK-10), with its note.</summary>
+public sealed record WebLinkItem(string Url, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Note);
+
+/// <summary>
+/// The links a person made from one work (F-LNK-5, F-LNK-6) and its web links (F-LNK-10). <paramref name="Total"/> counts the
+/// linked works.
+/// </summary>
+public sealed record LinksResult(string Id, string Title, int Total, LinkItem[] Links, WebLinkItem[] WebLinks);
 
 /// <summary>What linking two works or unlinking them did. <paramref name="Changed"/> is false when nothing was different afterwards (F-LNK-2).</summary>
 public sealed record LinkOutcome(string Id, string Other, bool Changed);

@@ -205,7 +205,7 @@ public static class LibraryLinks
     }
 
     /// <summary>Trims a note; an empty note stays empty (it removes the note), none stays none.</summary>
-    private static string? Clean(string? note)
+    internal static string? Clean(string? note)
     {
         if (note is null)
         {

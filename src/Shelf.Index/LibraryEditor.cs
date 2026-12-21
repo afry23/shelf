@@ -176,6 +176,7 @@ public static class LibraryEditor
             NotDuplicates = new NotDuplicates(works, pairs),
             Related = [.. t.Related.Concat(s.Related).Where(id => id != target.Id && id != source.Id).Distinct()],
             Links = LibraryLinks.CarryOnMerge(root, s, t, target),
+            WebLinks = LibraryWebLinks.Merge(s, t),
         };
         SidecarStore.Write(targetPath, merged);
 

@@ -619,6 +619,20 @@ Order: 1 → 2 → 3 → 4 → 5 → 6. Slice 7 can start after 3 and run in par
 
 **Exit criteria:** feature files exist for F-GRP-11 and F-APP-29, the complete BDD suites (Reqnroll, Cabbage) are green.
 
+### M33 – Web links
+
+**Goal:** A person keeps the addresses that belong to a work next to it: the page of the publisher, the online version, a blog article the book refers to.
+
+**Status:** implemented.
+
+| Area | Content | PRD |
+|---|---|---|
+| Data model, CLI | `webLinks` in `book.json`; `shelf link <work> <address>`, `shelf unlink`, `shelf links`, section in `show`, merge | F-LNK-8, F-LNK-9 |
+| rpc, MCP | `works.link` / `works.unlink` with `url`, `webLinks` in `works.links` and `get_links` | F-LNK-10 |
+| Web | section "Web links" in the tab "Links" | F-APP-30 |
+
+**Exit criteria:** feature files exist for F-LNK-8 to F-LNK-10 and F-APP-30, the complete BDD suites (Reqnroll, Cabbage) are green.
+
 ## 4. Backlog After 1.0
 
 Could items and deferred decisions:

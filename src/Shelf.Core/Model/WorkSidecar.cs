@@ -38,6 +38,19 @@ public sealed record WorkLink(Ulid Work, string? Note = null)
     public const int MaxNoteLength = 200;
 }
 
+/// <summary>
+/// An address that belongs to a work (F-LNK-8): the page of the publisher, the online version, an article the work refers to.
+/// The address is kept as given; the note is one line like the note of a <see cref="WorkLink"/>.
+/// </summary>
+public sealed record WebLink(string Url, string? Note = null)
+{
+    /// <summary>Whether the text is an absolute http or https address with a host.</summary>
+    public static bool IsAddress(string? text) =>
+        Uri.TryCreate(text, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+        && uri.Host.Length > 0;
+}
+
 /// <summary>Two files of the same or different works that were confirmed as not being duplicates.</summary>
 public sealed record FilePair(string A, string B);
 
@@ -179,6 +192,9 @@ public sealed record WorkSidecar
     /// note. An ID of a work that no longer exists is ignored when shown.
     /// </summary>
     public IReadOnlyList<WorkLink> Links { get; init; } = [];
+
+    /// <summary>Addresses that belong to this work only, in the order they were added (F-LNK-8).</summary>
+    public IReadOnlyList<WebLink> WebLinks { get; init; } = [];
 
     public IReadOnlyDictionary<string, JsonElement> UnknownFields { get; init; } = EmptyUnknownFields;
 

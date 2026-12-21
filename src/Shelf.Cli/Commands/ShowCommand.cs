@@ -79,6 +79,11 @@ internal static class ShowCommand
             Line(i == 0 ? "Links" : string.Empty, LinkCommand.Line(links[i]));
         }
 
+        for (var i = 0; i < s.WebLinks.Count; i++)
+        {
+            Line(i == 0 ? "Web links" : string.Empty, LinkCommand.Line(s.WebLinks[i]));
+        }
+
         if (!string.IsNullOrWhiteSpace(s.Description))
         {
             stdout.WriteLine();
@@ -143,6 +148,7 @@ internal static class ShowCommand
         }
 
         writer.WriteEndArray();
+        LinkCommand.WriteWebLinks(writer, s.WebLinks);
         writer.WriteStartArray("files");
         foreach (var (file, info) in files)
         {

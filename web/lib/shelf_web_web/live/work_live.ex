@@ -45,6 +45,8 @@ defmodule ShelfWebWeb.WorkLive do
        tab: nil,
        similar: [],
        links: [],
+       web_links: [],
+       web_link_error: nil,
        link_found: nil,
        link_chosen: nil,
        link_error: nil,
@@ -97,6 +99,8 @@ defmodule ShelfWebWeb.WorkLive do
 
     case Rpc.call("works.get", %{"id" => id}) do
       {:ok, book} ->
+        {links, web_links} = links(id)
+
         assign(socket,
           book: book,
           missing: false,
@@ -109,7 +113,8 @@ defmodule ShelfWebWeb.WorkLive do
           known_tags: known_tags(),
           topic_lists: topic_lists(),
           similar: similar_books(id),
-          links: links(id),
+          links: links,
+          web_links: web_links,
           note_names: Map.new(book["files"], &{&1["id"], &1["name"]})
         )
         |> load_review()
@@ -165,10 +170,21 @@ defmodule ShelfWebWeb.WorkLive do
     end
   end
 
+  # The linked works and the addresses that belong to the work (F-APP-30).
   defp links(id) do
     case Rpc.call("works.links", %{"id" => id}) do
-      {:ok, %{"links" => list}} -> list
-      _ -> []
+      {:ok, %{"links" => list} = result} -> {list, result["webLinks"] || []}
+      _ -> {[], []}
+    end
+  end
+
+  defp web_link_call(socket, method, args) do
+    case Rpc.call(method, args) do
+      {:ok, %{"webLinks" => list}} ->
+        {:noreply, assign(socket, web_links: list, web_link_error: nil)}
+
+      {:error, {_, message}} ->
+        {:noreply, assign(socket, web_link_error: message)}
     end
   end
 
@@ -343,6 +359,25 @@ defmodule ShelfWebWeb.WorkLive do
       {:ok, %{"links" => list}} -> {:noreply, assign(socket, links: list, link_error: nil)}
       {:error, {_, message}} -> {:noreply, assign(socket, link_error: message)}
     end
+  end
+
+  def handle_event("web_link_add", %{"url" => url} = params, socket) do
+    note = String.trim(params["note"] || "")
+    args = %{"id" => socket.assigns.id, "url" => String.trim(url)}
+    args = if note == "", do: args, else: Map.put(args, "note", note)
+    web_link_call(socket, "works.link", args)
+  end
+
+  def handle_event("web_note_save", %{"url" => url, "note" => note}, socket) do
+    web_link_call(socket, "works.link", %{
+      "id" => socket.assigns.id,
+      "url" => url,
+      "note" => String.trim(note)
+    })
+  end
+
+  def handle_event("web_unlink", %{"url" => url}, socket) do
+    web_link_call(socket, "works.unlink", %{"id" => socket.assigns.id, "url" => url})
   end
 
   def handle_event("merge_query", %{"query" => query}, socket),
@@ -853,7 +888,7 @@ defmodule ShelfWebWeb.WorkLive do
   end
 
   def render(assigns) do
-    tabs = tabs(assigns.book, assigns.similar, assigns.links, assigns.notes)
+    tabs = tabs(assigns.book, assigns.similar, assigns.links ++ assigns.web_links, assigns.notes)
 
     assigns =
       assign(assigns,
@@ -1623,6 +1658,78 @@ defmodule ShelfWebWeb.WorkLive do
                       </li>
                     </ul>
                   </div>
+                </section>
+
+                <section class="space-y-2">
+                  <h2 class="text-lg font-semibold">Web links</h2>
+                  <p :if={@web_links == []} class="opacity-70">
+                    No web links yet. Keep the page of the publisher, the online version or an article the work refers to.
+                  </p>
+                  <ul :if={@web_links != []} aria-label="Web links" class="space-y-3">
+                    <li :for={{link, index} <- Enum.with_index(@web_links)}>
+                      <div>
+                        <a
+                          href={link["url"]}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={link["url"]}
+                          class="link break-all"
+                        >{link["url"]}</a>
+                      </div>
+                      <form
+                        id={"web-note-#{index}"}
+                        phx-submit="web_note_save"
+                        class="mt-1 flex gap-2"
+                      >
+                        <input type="hidden" name="url" value={link["url"]} />
+                        <input
+                          type="text"
+                          name="note"
+                          value={link["note"]}
+                          aria-label="Web link note"
+                          maxlength="200"
+                          placeholder="What is on this page?"
+                          class="input input-bordered input-sm flex-1"
+                        />
+                        <button
+                          type="submit"
+                          class="btn btn-sm"
+                          aria-label={"Save note #{link["url"]}"}
+                        >Save note</button>
+                        <button
+                          type="button"
+                          class="btn btn-sm"
+                          phx-click="web_unlink"
+                          phx-value-url={link["url"]}
+                          aria-label={"Remove web link #{link["url"]}"}
+                        >Remove</button>
+                      </form>
+                    </li>
+                  </ul>
+                  <p :if={@web_link_error} role="alert" class="alert alert-error">
+                    {@web_link_error}
+                  </p>
+                  <form id="web-link-form" phx-submit="web_link_add" class="flex flex-wrap gap-2">
+                    <input
+                      type="url"
+                      name="url"
+                      required
+                      aria-label="Web address"
+                      placeholder="https://"
+                      class="input input-bordered input-sm flex-1 min-w-64"
+                    />
+                    <input
+                      type="text"
+                      name="note"
+                      aria-label="Web link note"
+                      maxlength="200"
+                      placeholder="Note (optional)"
+                      class="input input-bordered input-sm flex-1"
+                    />
+                    <button type="submit" class="btn btn-sm btn-primary" aria-label="Add web link">
+                      Add web link
+                    </button>
+                  </form>
                 </section>
               </div>
 

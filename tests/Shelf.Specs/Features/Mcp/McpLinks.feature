@@ -82,3 +82,14 @@ Feature: Links through MCP
       { "id": "01J9Z3K0000000000000000001", "other": "01J9Z3K0000000000000000001" }
       """
     Then the tool call fails
+
+  @F-LNK-10 @M33
+  Scenario: get_links shows the web links of a work
+    Given I have run shelf with arguments "link 01J9Z3K0000000000000000001 https://k8spatterns.io/ --note 'the website' --library library"
+    When I call the tool "get_links" with the arguments:
+      """
+      { "id": "01J9Z3K0000000000000000001" }
+      """
+    Then the tool call succeeds
+    And the result has the string "webLinks[0].url" equal to "https://k8spatterns.io/"
+    And the result has the string "webLinks[0].note" equal to "the website"
