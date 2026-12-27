@@ -70,6 +70,114 @@ Feature: The reader and the notes
     And the article has no image from "evil.example"
     And the article has no script
 
+  @F-ART-8
+  Scenario Outline: The Markdown of an article becomes the elements of a page
+    Given the app has no token
+    And the sample works
+    And the work "01J9Z3K0000000000000000003" has the article "post.md" with the text:
+      """
+      Measured results
+      ----------------
+      (blank)
+      - Unordered point
+      (blank)
+      1. Ordered point
+      (blank)
+      | Broker | Latency |
+      |--------|---------|
+      | Rabbit | 4 ms    |
+      (blank)
+      ```
+      queue.publish(message)
+      ```
+      (blank)
+      > Queues hide overload
+      (blank)
+      ![chart](images/chart.png)
+      (blank)
+      The icon ![icon](images/icon.png) stands in a sentence.
+      """
+    When I open "/read/01J9Z3K0000000000000000003~post.md"
+    Then the article shows "<text>" as "<element>"
+
+    Examples:
+      | text                   | element    |
+      | Measured results       | h2         |
+      | Unordered point        | ul > li    |
+      | Ordered point          | ol > li    |
+      | Rabbit                 | table td   |
+      | queue.publish(message) | pre > code |
+      | Queues hide overload   | blockquote |
+
+  @F-ART-8
+  Scenario: The text of an article has a comfortable line, its page the width of the window
+    Given the app has no token
+    And the sample works
+    And the work "01J9Z3K0000000000000000003" has the article "post.md" with the text:
+      """
+      Measured results
+      ----------------
+      (blank)
+      - Unordered point
+      (blank)
+      1. Ordered point
+      (blank)
+      | Broker | Latency |
+      |--------|---------|
+      | Rabbit | 4 ms    |
+      (blank)
+      ```
+      queue.publish(message)
+      ```
+      (blank)
+      > Queues hide overload
+      (blank)
+      ![chart](images/chart.png)
+      (blank)
+      The icon ![icon](images/icon.png) stands in a sentence.
+      """
+    When I open "/read/01J9Z3K0000000000000000003~post.md"
+    Then the page is as wide as the window
+    And the article is set with the typography for long texts
+    And the lines of the article are limited to the reading width
+
+  @F-ART-8
+  Scenario Outline: Tables, code and images use the whole width, an image in a sentence stays in the text
+    Given the app has no token
+    And the sample works
+    And the work "01J9Z3K0000000000000000003" has the article "post.md" with the text:
+      """
+      Measured results
+      ----------------
+      (blank)
+      - Unordered point
+      (blank)
+      1. Ordered point
+      (blank)
+      | Broker | Latency |
+      |--------|---------|
+      | Rabbit | 4 ms    |
+      (blank)
+      ```
+      queue.publish(message)
+      ```
+      (blank)
+      > Queues hide overload
+      (blank)
+      ![chart](images/chart.png)
+      (blank)
+      The icon ![icon](images/icon.png) stands in a sentence.
+      """
+    When I open "/read/01J9Z3K0000000000000000003~post.md"
+    Then the article has <count> wide "<element>"
+
+    Examples:
+      | element                               | count |
+      | div.article-table > table             | 1     |
+      | pre                                   | 1     |
+      | p.article-image > img[alt='chart']    | 1     |
+      | p.article-image > img[alt='icon']     | 0     |
+
   Scenario: No notes yet
     Given the app has no token
     And the sample works

@@ -15,6 +15,9 @@
    The heroicons installation itself is managed by your mix.exs */
 @plugin "../vendor/heroicons";
 
+/* The rules of `prose` for text from Markdown; the plugin is part of the Tailwind binary. */
+@plugin "@tailwindcss/typography";
+
 /* daisyUI Tailwind Plugin. */
 @plugin "daisyui/packages/bundle/daisyui" {
   themes: false;
@@ -199,6 +202,36 @@
   border: 0;
   border-radius: 0;
 }
+
+/* An article in the reader: a line of the text holds about 100 characters; tables, code and images use the whole
+   width. The measure is in rem, so that headings start at the same edge as the text. */
+.article {
+  --measure: 46rem;
+  --text-edge: max(0px, (100% - var(--measure)) / 2);
+  overflow-wrap: break-word;
+}
+.article > * {
+  max-width: var(--measure);
+  margin-inline: auto;
+}
+.article > :is(pre, .article-table, .article-image) { max-width: none; }
+/* A list or a quote with a wide element in it keeps the left edge of the text and is open to the right. */
+.article > :is(ul, ol, blockquote):has(pre, table, .article-image) {
+  max-width: none;
+  margin-inline: var(--text-edge) 0;
+}
+.article > :is(ul, ol, blockquote) :is(p:not(.article-image), li:not(:has(pre, table, .article-image))) {
+  max-width: var(--measure);
+}
+.article .article-table { overflow-x: auto; }
+/* An image is never drawn larger than it is. */
+.article .article-image img { margin-inline: auto; }
+.article p:not(.article-image) img {
+  display: inline;
+  margin: 0;
+}
+/* The typography puts quotation marks around a quote; the text has its own if it wants them. */
+.prose blockquote { quotes: none; }
 
 /* The header: the word mark (three spines on a shelf) and the main navigation. */
 .site-header {
