@@ -3,6 +3,7 @@ import {Overlayer} from "foliate-js/overlayer.js"
 import {h, iconButton, setIcon, colors} from "./dom.js"
 import {createFrame} from "./frame.js"
 import {createProgress} from "./progress.js"
+import {createWheelTurns, keyTurn} from "./turning.mjs"
 
 const themes = {
   light: {label: "Light", background: "#fbfaf7", color: "#1a2220", link: "#2f5d50"},
@@ -125,14 +126,87 @@ export async function openEpub({root, send, leave, url, name, locator, citable, 
   })
   resized.observe(frame.surface)
 
-  // The paginator ignores a turn while it still settles the last one; a click that came too early is repeated.
+  // -- turning pages
+  let turning = false
+  let queued = null // the one turn asked for while another is on its way
+
   async function turn(forward) {
-    for (let attempt = 0; attempt < 4 && view; attempt++) {
+    if (turning) {
+      queued = forward
+      return
+    }
+    turning = true
+    try {
+      await turnOnce(forward)
+      while (queued !== null && view) {
+        const wanted = queued
+        queued = null
+        await turnOnce(wanted)
+      }
+    } finally {
+      turning = false
+      queued = null
+    }
+  }
+
+  // The paginator ignores a turn while it still settles the last one; a click that came too early is repeated. A
+  // scroll reports its place later, so a repeat there would move twice.
+  async function turnOnce(forward) {
+    const attempts = flow === "scrolled" ? 1 : 4
+    for (let attempt = 0; attempt < attempts && view; attempt++) {
       const before = lastCfi
       await (forward ? view.next() : view.prev())
       await new Promise((resolve) => setTimeout(resolve, 150))
       if (lastCfi !== before) return
     }
+  }
+
+  const rtl = () => view?.book?.dir === "rtl"
+
+  // The target may be in the frame of a chapter, whose elements are not `instanceof` those of this window.
+  function targetKind(target) {
+    if (target?.isContentEditable || target?.closest?.("input, textarea, select, audio, video")) return "field"
+    return target?.closest?.("button, summary, [role=button]") ? "button" : "text"
+  }
+
+  function onKey(event) {
+    if (!view || event.defaultPrevented || event.isComposing) return
+    const modified = event.shiftKey || event.ctrlKey || event.altKey || event.metaKey
+    const wanted = keyTurn({key: event.key, modified, target: targetKind(event.target), flow, rtl: rtl()})
+    if (!wanted) return
+    event.preventDefault()
+    // A key that is held turns page after page, but none after it is let go.
+    if (!(turning && event.repeat)) void turn(wanted === "forward")
+  }
+
+  const wheelTurns = createWheelTurns()
+  function onWheel(event) {
+    if (!view || event.ctrlKey || flow === "scrolled") return
+    event.preventDefault()
+    const {deltaX, deltaY, deltaMode, ctrlKey} = event
+    const wanted = wheelTurns({deltaX, deltaY, deltaMode, ctrlKey, time: performance.now(), flow, rtl: rtl()})
+    if (wanted && !turning) void turn(wanted === "forward")
+  }
+
+  // A button that was clicked with the mouse gives the focus back, so that Space turns the page and does not press it.
+  function onClick(event) {
+    if (event.detail > 0) event.target.closest?.("button")?.blur()
+  }
+
+  document.addEventListener("keydown", onKey)
+  frame.surface.addEventListener("wheel", onWheel, {passive: false})
+  root.addEventListener("click", onClick)
+
+  // The events of a chapter stay in its frame.
+  function watchTurning(doc) {
+    doc.addEventListener("keydown", onKey)
+    doc.addEventListener("wheel", onWheel, {passive: false})
+  }
+
+  function unwatchTurning() {
+    document.removeEventListener("keydown", onKey)
+    frame.surface.removeEventListener("wheel", onWheel)
+    root.removeEventListener("click", onClick)
   }
 
   // -- panels
@@ -326,6 +400,7 @@ export async function openEpub({root, send, leave, url, name, locator, citable, 
     await element.open(new File([blob], name, {type: "application/epub+zip"}))
     if (destroyed) {
       resized.disconnect()
+      unwatchTurning()
       return {destroy() {}, setAnnotations() {}, go() {}, quote() {}}
     }
     view = element
@@ -349,7 +424,10 @@ export async function openEpub({root, send, leave, url, name, locator, citable, 
       first = false
       sync()
     })
-    element.addEventListener("load", (event) => watchSelection(event.detail.doc, event.detail.index))
+    element.addEventListener("load", (event) => {
+      watchSelection(event.detail.doc, event.detail.index)
+      watchTurning(event.detail.doc)
+    })
     element.addEventListener("create-overlay", (event) => void drawSection(event.detail.index))
     element.addEventListener("draw-annotation", (event) => {
       const {draw, annotation} = event.detail
@@ -385,6 +463,7 @@ export async function openEpub({root, send, leave, url, name, locator, citable, 
     destroy() {
       destroyed = true
       resized.disconnect()
+      unwatchTurning()
       progress.close()
       view = null
       element.close?.()

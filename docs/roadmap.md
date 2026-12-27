@@ -633,6 +633,18 @@ Order: 1 → 2 → 3 → 4 → 5 → 6. Slice 7 can start after 3 and run in par
 
 **Exit criteria:** feature files exist for F-LNK-8 to F-LNK-10 and F-APP-30, the complete BDD suites (Reqnroll, Cabbage) are green.
 
+### M34 – Turning pages with keys and wheel
+
+**Goal:** A person reads an EPUB without aiming at the page turn buttons.
+
+**Status:** implemented.
+
+| Area | Content | PRD |
+|---|---|---|
+| Web | Space, arrow keys and mouse wheel in the EPUB reader | F-RDR-8 |
+
+**Exit criteria:** a feature file exists for F-RDR-8, the complete BDD suites (Reqnroll, Cabbage) are green.
+
 ## 4. Backlog After 1.0
 
 Could items and deferred decisions:
