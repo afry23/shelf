@@ -25,5 +25,5 @@ The web interface is a Phoenix LiveView app in `web/` (ADR 0023, `docs/web.md`).
 4. **The fake shelf** (`web/test/support/fake_shelf.exs`) stands in for `shelf rpc`; a scenario checks what the app sends and does, not the rules of the library (those are Reqnroll features in `tests/Shelf.Specs/Features/Rpc`). A new rpc method needs a Reqnroll feature in shelf first.
 5. **Cabbage quirks:** every scenario starts with a `Given` (a first `When` is dropped); a `Background` is ignored, so repeat its steps; a doc string line that starts with `#` is a comment; `<name>` of an outline is not replaced inside a doc string of the examples of another step.
 6. A step that returns a value from `assert` changes the state: end it with `:ok`.
-7. The script of the reader (`web/assets/js/reader`) is not in the suite; check it in a headless browser against a real library when it changes.
+7. The script of the reader (`web/assets/js/reader`) is not in the suite; check it in a headless browser against a real library when it changes. Exception: `turning.mjs` (rules without a page) is run in Node.js by `reader-turning.feature`.
 

@@ -6,7 +6,7 @@ The easiest way to run it is the container image ([howto-docker.md](howto-docker
 
 ## Run it from the sources
 
-You need Erlang/OTP 29, Elixir 1.20 and Node.js (only for `npm ci` of the reader libraries), and a `shelf` binary.
+You need Erlang/OTP 29, Elixir 1.20 and Node.js (for `npm ci` of the reader libraries and for `mix test`), and a `shelf` binary.
 
 ```sh
 cd web
@@ -89,7 +89,7 @@ Without a token the app binds to loopback only. With a token, send `?token=…` 
 
 - **Library, Search, a book:** the views of the old interface, with the state in the address. The tags are a folder tree beside the library (F-APP-23); the open folders are kept by the browser. Several books can be ticked and changed together with a preview.
 - **Dashboard:** the library as charts (formats, years, authors, tags, languages, publishers, reading status, types). A bar filters the whole page, the works are listed below, and the filters are in the address (F-APP-26).
-- **Reader:** EPUB (foliate-js), PDF (pdf.js) and articles (Markdown). The notes panel, the highlights, the bookmarks and the quotes are kept through shelf. The toolbar uses icon buttons (Heroicons, each with an accessible name and tooltip); the reader switches to full screen with the button at the right end of the toolbar (Esc leaves it).
+- **Reader:** EPUB (foliate-js), PDF (pdf.js) and articles (Markdown). The notes panel, the highlights, the bookmarks and the quotes are kept through shelf. The toolbar uses icon buttons (Heroicons, each with an accessible name and tooltip); the reader switches to full screen with the button at the right end of the toolbar (Esc leaves it). In an EPUB, Space, the arrow keys and the mouse wheel turn the pages, one page per gesture of the wheel (F-RDR-8).
 - **Review tab (F-APP-28):** the page of a work has the tab "Review": a Markdown field with a preview, saved with `reviews.save` as the file `review.md` of the work. An empty text removes it.
 - **Review, Duplicates, Organize, Tags, Reading list, Highlights, Dashboard, Doctor.** The page "Reading list" also has the topic lists (F-APP-24).
 - **Tools and Jobs:** reindex, scan, covers, embeddings, import and the install of the model run as jobs with progress and a stop button; reindex, scan and import lock the writes while they run. The trash, the cite keys, a BibTeX file and the download of all notes are on the Tools page.
@@ -113,4 +113,4 @@ SHELF_BINARY=/path/to/shelf mix test        # also the scenarios tagged @real_sh
 mix format --check-formatted && mix compile --warnings-as-errors
 ```
 
-Tags are the requirement and the milestone, for example `@F-APP-7 @M25`. Every scenario starts with a `Given`, because the Gherkin parser of Cabbage drops a first `When`; Cabbage also ignores `Background`, so a background is repeated in each scenario; a line that begins with `#` inside a doc string is read as a comment. The fake (`web/test/support/fake_shelf.exs`) answers from a fixtures file and keeps works and annotations in memory; it is also the program of the jobs in the tests. The script of the reader is not part of the suite: it is checked in a headless browser against a real library.
+Tags are the requirement and the milestone, for example `@F-APP-7 @M25`. Every scenario starts with a `Given`, because the Gherkin parser of Cabbage drops a first `When`; Cabbage also ignores `Background`, so a background is repeated in each scenario; a line that begins with `#` inside a doc string is read as a comment. The fake (`web/test/support/fake_shelf.exs`) answers from a fixtures file and keeps works and annotations in memory; it is also the program of the jobs in the tests. The script of the reader is not part of the suite: it is checked in a headless browser against a real library. The exception is its rules for turning pages (`assets/js/reader/turning.mjs`), which `reader-turning.feature` runs in Node.js; `mix test` therefore needs `node` in the `PATH`.
