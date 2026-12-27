@@ -46,7 +46,9 @@ defmodule ShelfWebWeb.HighlightsLive do
                   >
                     {item["quote"]}
                   </blockquote>
-                  <div :if={item["note"]} class="prose prose-sm">{Markdown.note(item["note"])}</div>
+                  <div :if={item["note"]} class="prose prose-sm max-w-none">
+                    {Markdown.note(item["note"])}
+                  </div>
                   <figcaption class="text-sm">
                     <a
                       href={Format.read_link(item["file"], item["locator"])}

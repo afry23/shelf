@@ -120,7 +120,7 @@ defmodule ShelfWebWeb.ReaderLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} wide={@phase == :ready and @article == nil}>
+    <Layouts.app flash={@flash} wide={@phase == :ready}>
       <%= case @phase do %>
         <% :ready -> %>
           <div class="space-y-3">
@@ -155,7 +155,7 @@ defmodule ShelfWebWeb.ReaderLive do
                   class="h-[calc(100dvh-11rem)] min-h-96 w-full rounded-box border border-base-300 shadow-sm"
                 >
                 </div>
-                <article :if={@article} aria-label={@book["title"]} class="prose mx-auto max-w-2xl">
+                <article :if={@article} aria-label={@book["title"]} class="prose article max-w-none">
                   {@article}
                 </article>
               </section>

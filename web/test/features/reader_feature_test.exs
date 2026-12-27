@@ -50,13 +50,21 @@ defmodule ShelfWeb.ReaderFeatureTest do
     :ok
   end
 
+  # The Gherkin parser drops the empty lines of a doc string: a line "(blank)" stands for one.
   defgiven ~r/^the work "(?<id>[^"]+)" has the article "(?<name>[^"]+)" with the text:$/,
            %{id: id, name: name, doc_string: text},
            _state do
     dir = tmp_dir("article")
     ShelfWeb.Http.with_library(dir)
     path = Path.join(dir, name)
-    File.write!(path, text |> String.split("\n") |> Enum.map_join("\n", &String.trim_leading/1))
+
+    lines =
+      text
+      |> String.split("\n")
+      |> Enum.map(&String.trim_leading/1)
+      |> Enum.map(&if(&1 == "(blank)", do: "", else: &1))
+
+    File.write!(path, Enum.join(lines, "\n"))
     update_work(id, &Map.put(&1, "files", [file(id, name, "md")]))
 
     put_fixture("files.resolve:" <> id <> "~" <> name, %{
@@ -109,6 +117,41 @@ defmodule ShelfWeb.ReaderFeatureTest do
   defthen ~r/^the article has no script$/, _vars, %{view: view} do
     assert article(view) |> LazyHTML.query("script") |> LazyHTML.to_tree() == []
   end
+
+  defthen ~r/^the article shows "(?<text>[^"]+)" as "(?<element>[^"]+)"$/,
+          %{text: text, element: element},
+          %{view: view} do
+    assert article(view)
+           |> LazyHTML.query(element)
+           |> Enum.any?(&(&1 |> LazyHTML.text() |> String.trim() == text))
+
+    :ok
+  end
+
+  # The stylesheet is not built for the tests: the class and the source of its rules are checked.
+  defthen ~r/^the article is set with the typography for long texts$/, _vars, %{view: view} do
+    assert "prose" in article_classes(view)
+    assert stylesheet() =~ ~s(@plugin "@tailwindcss/typography")
+    :ok
+  end
+
+  defthen ~r/^the lines of the article are limited to the reading width$/, _vars, %{view: view} do
+    assert "article" in article_classes(view)
+    assert stylesheet() =~ ~r/\.article > \* \{[^}]*max-width: var\(--measure\)/
+    :ok
+  end
+
+  defthen ~r/^the article has (?<count>\d+) wide "(?<element>[^"]+)"$/,
+          %{count: count, element: element},
+          %{view: view} do
+    assert article(view) |> LazyHTML.query(element) |> Enum.count() == String.to_integer(count)
+    :ok
+  end
+
+  defp article_classes(view),
+    do: article(view) |> LazyHTML.attribute("class") |> Enum.flat_map(&String.split/1)
+
+  defp stylesheet, do: File.read!(Path.expand("../../assets/css/app.css", __DIR__))
 
   # -- the notes
 
